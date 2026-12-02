@@ -37,6 +37,7 @@ const CATS = [
 ];
 
 /* ---------- Utilidades ---------- */
+const IN_APP = /ReelflixApp/.test(navigator.userAgent);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const grad = (a, b) => `linear-gradient(135deg,${a},${b})`;
@@ -143,6 +144,7 @@ function show(v){
   window.scrollTo(0, 0);
   view = v;
   if (v === 'ver' && !playing) startPlayer(current);
+  if (IN_APP) $('#extLink').textContent = '¿No carga? Ábrelo en el visor de REELFLIX ↗';
   if (sec === 'serie') loadSerie(+v.slice(6));
   if (v === 'buscar') { $('#bTitle').textContent = 'Buscar'; if ($('#q').value.trim()) doSearch($('#q').value); else { $('#sRes').innerHTML = ''; $('#sExt').hidden = true; } setTimeout(() => $('#q').focus({preventScroll:true}), 50); }
   if (v.startsWith('genero-')) loadGenre(+v.slice(7));
@@ -213,7 +215,7 @@ $('#platforms').innerHTML = PLATFORMS.map(p => `
   <a class="tile" href="${p.url}" target="_blank" rel="noopener">
     <div class="bgc" style="background:${grad(p.g[0], p.g[1])}"></div>
     <div class="nm">${esc(p.n)}</div>
-    <div class="ft"><span>${esc(p.d)}</span><span>${p.inApp ? 'Ver aquí' : 'App oficial'}</span></div>
+    <div class="ft"><span>${esc(p.d)}</span><span>${p.inApp || IN_APP ? 'Ver en REELFLIX' : 'App oficial'}</span></div>
   </a>`).join('');
 $('#genres').innerHTML = CATS.map((c, i) => `
   <button class="tile tall" data-g="${i}">
