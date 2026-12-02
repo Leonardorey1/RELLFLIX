@@ -18,7 +18,6 @@ const PLATFORMS = [
   {n:'YouTube', g:['#4da3ff','#0d3c94'], d:'Series completas', url:'https://www.youtube.com', s:q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q+' capitulos completos'), inApp:true},
   {n:'Plex', g:['#2f6fe0','#0a1d55'], d:'Series con anuncios', url:'https://watch.plex.tv'},
   {n:'Canela.TV', g:['#5b8cff','#16307a'], d:'En español', url:'https://www.canela.tv'},
-  {n:'Internet Archive', g:['#6fb6ff','#123a80'], d:'Clásicos', url:'https://archive.org/details/movies', s:q=>'https://archive.org/search?query='+encodeURIComponent(q)+'&and[]=mediatype%3A%22movies%22', inApp:true},
 ];
 
 /* Categorías del catálogo: filas en Inicio y tarjetas de género */
@@ -27,13 +26,13 @@ const CATS = [
   {t:'Miniseries gratis', c:'#2b59c3', free:true, p:{with_type:2, watch_region:REGION, with_watch_monetization_types:'free|ads'}},
   {t:'Miniseries populares', c:'#3f8cff', p:{with_type:2}},
   {t:'Novelas colombianas', c:'#3569e0', p:{with_origin_country:'CO'}},
-  {t:'Novelas turcas', c:'#163f99', p:{with_origin_country:'TR', with_genres:18}},
-  {t:'Doramas coreanos', c:'#2f7fd8', p:{with_origin_country:'KR', with_genres:18}},
   {t:'Novelas mexicanas', c:'#1d4fa8', p:{with_origin_country:'MX'}},
   {t:'Series españolas', c:'#0f3a8a', p:{with_origin_country:'ES'}},
-  {t:'Crimen y misterio', c:'#2a66d9', p:{with_genres:'80|9648'}},
+  {t:'Series argentinas', c:'#163f99', p:{with_origin_country:'AR'}},
+  {t:'Crimen y narcoseries', c:'#2a66d9', p:{with_genres:'80|9648'}},
+  {t:'Comedia', c:'#2f7fd8', p:{with_genres:35}},
   {t:'Documentales', c:'#1b4fb8', p:{with_genres:99}},
-  {t:'Las mejor calificadas', c:'#3d7bff', p:{with_type:2, sort_by:'vote_average.desc', 'vote_count.gte':300}},
+  {t:'Las mejor calificadas', c:'#3d7bff', p:{sort_by:'vote_average.desc', 'vote_count.gte':100}},
 ];
 
 /* ---------- Utilidades ---------- */
@@ -97,7 +96,7 @@ $('#keyForm').addEventListener('submit', e => {
   if (!saveKey($('#keyIn').value)) $('#keyMsg').textContent = 'Esa clave no tiene el formato correcto: debe tener 32 letras y números, sin espacios.';
 });
 $('#keyChange').addEventListener('click', () => { apiBroken = false; keySetup(false); go('inicio'); setTimeout(() => $('#keyIn').focus(), 100); });
-const discover = (p, page = 1) => tmdb('/discover/tv', {sort_by:'popularity.desc', without_genres:NOISE, include_adult:'false', page, ...p});
+const discover = (p, page = 1) => tmdb('/discover/tv', {sort_by:'popularity.desc', without_genres:NOISE, include_adult:'false', with_original_language:'es', page, ...p});
 
 /* ---------- Mi lista (datos) ---------- */
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
@@ -124,7 +123,7 @@ function posterHTML(s, free){
     <span class="pt">${esc(s.name)}</span></button>`;
 }
 const skeleton = n => Array.from({length:n}, () => '<div class="poster sk" aria-hidden="true"></div>').join('');
-const clean = arr => (arr || []).filter(s => s && s.name && s.overview && !(s.genre_ids || []).some(g => [10763, 10764, 10767].includes(g)));
+const clean = arr => (arr || []).filter(s => s && s.name && s.overview && s.original_language === 'es' && !(s.genre_ids || []).some(g => [10763, 10764, 10767].includes(g)));
 const LANGS = {es:'Español', en:'Inglés', ko:'Coreano', tr:'Turco', pt:'Portugués', fr:'Francés', it:'Italiano', de:'Alemán', ja:'Japonés', zh:'Chino', hi:'Hindi', ar:'Árabe', ru:'Ruso', sv:'Sueco', da:'Danés', no:'Noruego', nl:'Neerlandés', pl:'Polaco', th:'Tailandés', fi:'Finlandés', he:'Hebreo', cn:'Cantonés', tl:'Tagalo', id:'Indonesio'};
 const langName = c => LANGS[c] || 'Otro idioma';
 
@@ -191,7 +190,9 @@ function restartHero(){ clearInterval(heroTimer); if (!matchMedia('(prefers-redu
 async function loadHero(){
   try {
     const r = await tmdb('/trending/tv/week');
-    heroItems = clean(r.results).filter(s => s.backdrop_path && s.overview).slice(0, 6);
+    heroItems = clean(r.results).filter(s => s.backdrop_path);
+    if (heroItems.length < 3) { const pop = await discover({}); heroItems = heroItems.concat(clean(pop.results).filter(s => s.backdrop_path && !heroItems.some(h => h.id === s.id))); }
+    heroItems = heroItems.slice(0, 6);
     if (heroItems.length) { setHero(0); restartHero(); }
   } catch (e) { apiFail(e); }
 }
@@ -339,6 +340,16 @@ async function loadSerie(id){
     return;
   }
   if (seq !== serieSeq) return;
+  const spanish = d.original_language === 'es';
+  for (const w of ['#dProvWrap', '#dYtWrap', '#dSeasonsWrap', '#dCastWrap', '#dSimWrap']) $(w).hidden = !spanish;
+  if (!spanish) {
+    serieData = null;
+    $('#dTitle').textContent = d.name;
+    $('#dOverview').textContent = 'Esta serie no tiene audio original en español, por eso REELFLIX no la muestra.';
+    $('#dCta').innerHTML = `<button class="btn w" data-v="inicio">Volver al inicio</button>` + (byTmdb(d.id) ? `<button class="btn b" id="dRm">Quitar de mi lista</button>` : '');
+    if ($('#dRm')) $('#dRm').onclick = () => { list = list.filter(i => i.tmdb !== d.id); save(); renderLists(); $('#dRm').remove(); };
+    return;
+  }
   serieData = d;
   const needName = d.original_language !== 'es' && d.name === d.original_name;
   if (!d.overview || needName) {
@@ -455,18 +466,34 @@ function scorePl(p, d){
   if (/trailer|resumen|reaccion|momentos|escena|shorts|cancion|soundtrack|ost|karaoke|parodia|cover|musica/.test(t)) sc -= 8;
   const n = d.number_of_episodes || 0;
   if (n && p.count) sc += Math.max(0, 5 - Math.abs(p.count - n) / Math.max(1, n) * 5);
+  if (/portugues|dublado|ingles|english|turkish|turco|korean|coreano|subtitulad|sub espanol|subs\b/.test(t)) sc -= 30;
   if (p.count < 2) sc -= 20;
   return sc;
+}
+/* Revisa el idioma del audio de los primeros videos de la lista (cuando YouTube lo informa) */
+async function audioSpanish(plId){
+  try {
+    const r = await ytApi('playlistItems', {part:'contentDetails', playlistId:plId, maxResults:5});
+    const ids = (r.items || []).map(i => i.contentDetails && i.contentDetails.videoId).filter(Boolean);
+    if (!ids.length) return false;
+    const v = await ytApi('videos', {part:'snippet', id:ids.join(',')});
+    const langs = (v.items || []).map(x => (x.snippet && x.snippet.defaultAudioLanguage) || '').filter(Boolean);
+    if (!langs.length) return true; // YouTube no lo informa: se confía en el título y en el idioma de la serie
+    return langs.filter(l => /^es/i.test(l)).length * 2 >= langs.length;
+  } catch (e) { if (/quota|keyInvalid/i.test(e.reason || '')) throw e; return true; }
 }
 async function findPlaylists(d){
   const r = await ytApi('search', {part:'snippet', type:'playlist', q:d.name + ' capítulos completos', maxResults:10, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
   const ids = (r.items || []).map(i => i.id && i.id.playlistId).filter(Boolean);
   if (!ids.length) return [];
   const det = await ytApi('playlists', {part:'snippet,contentDetails', id:ids.join(','), maxResults:10});
-  return (det.items || []).map(p => ({
+  const cands = (det.items || []).map(p => ({
     id:p.id, title:p.snippet.title, channel:p.snippet.channelTitle, count:(p.contentDetails && p.contentDetails.itemCount) || 0,
     thumb:(p.snippet.thumbnails && (p.snippet.thumbnails.medium || p.snippet.thumbnails.default || {}).url) || ''
-  })).map(p => ({...p, score:scorePl(p, d)})).filter(p => p.count >= 2).sort((a, b) => b.score - a.score).slice(0, 6);
+  })).map(p => ({...p, score:scorePl(p, d)})).filter(p => p.count >= 2 && p.score > -10).sort((a, b) => b.score - a.score);
+  const ok = [];
+  for (const p of cands.slice(0, 6)) { if (ok.length >= 4) break; if (await audioSpanish(p.id)) ok.push(p); }
+  return ok;
 }
 async function loadPlItems(plId){
   const cached = ytCacheGet('pl-' + plId); if (cached) return cached;
@@ -507,7 +534,7 @@ async function renderYt(d, opts = {}){
     };
     return;
   }
-  let pls = ytCacheGet('s-' + d.id);
+  let pls = ytCacheGet('s2-' + d.id);
   if (!pls && !opts.search) {
     box.innerHTML = `<p class="lead" style="margin-bottom:10px">Busca la lista con todos los capítulos y míralos aquí, sin salir de REELFLIX.</p>
       <button class="btn w" id="ytGo" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> Buscar capítulos en YouTube</button>`;
@@ -516,7 +543,7 @@ async function renderYt(d, opts = {}){
   }
   if (!pls) {
     box.innerHTML = '<div class="empty">Buscando capítulos en YouTube…</div>';
-    try { pls = await findPlaylists(d); ytCacheSet('s-' + d.id, pls); }
+    try { pls = await findPlaylists(d); ytCacheSet('s2-' + d.id, pls); }
     catch (e) { if (seq === serieSeq) ytError(d, e); return; }
     if (seq !== serieSeq) return;
   }
@@ -524,7 +551,7 @@ async function renderYt(d, opts = {}){
     box.innerHTML = `<div class="empty">No encontré una lista con los capítulos de “${esc(d.name)}” en YouTube.</div>
       <div class="acts"><a class="btn b sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(d.name + ' capitulo 1')}" target="_blank" rel="noopener">Buscar a mano en YouTube ↗</a>
       <button class="btn b sm" id="ytAgain" type="button">Buscar de nuevo</button></div>`;
-    $('#ytAgain').onclick = () => { try { localStorage.removeItem(YTC + 's-' + d.id); } catch {} renderYt(d, {search:true}); };
+    $('#ytAgain').onclick = () => { try { localStorage.removeItem(YTC + 's2-' + d.id); } catch {} renderYt(d, {search:true}); };
     return;
   }
   const it = byTmdb(d.id);
