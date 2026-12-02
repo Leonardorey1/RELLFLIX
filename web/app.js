@@ -4,6 +4,8 @@
 const KKEY = 'reelflix-tmdb';
 let TMDB_KEY = (() => { try { return localStorage.getItem(KKEY) || ''; } catch { return ''; } })();
 const API = 'https://api.themoviedb.org/3';
+// Servidor intermedio (config.js): guarda las claves en secreto para que nadie tenga que pegarlas
+const SERVER = String(window.REELFLIX_SERVER || '').trim().replace(/\/+$/, '');
 const IMG = 'https://image.tmdb.org/t/p/';
 const LANG = 'es-MX';
 const REGION = 'CO';
@@ -50,9 +52,9 @@ const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = set
 const memo = new Map();
 let apiBroken = false;
 async function tmdb(path, params = {}, lang = LANG){
-  if (!TMDB_KEY) { const e = new Error('sin clave'); e.status = 'nokey'; throw e; }
-  const u = new URL(API + path);
-  u.searchParams.set('api_key', TMDB_KEY);
+  if (!TMDB_KEY && !SERVER) { const e = new Error('sin clave'); e.status = 'nokey'; throw e; }
+  const u = new URL(TMDB_KEY ? API + path : SERVER + '/tmdb' + path);
+  if (TMDB_KEY) u.searchParams.set('api_key', TMDB_KEY);
   u.searchParams.set('language', lang);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   const k = u.toString();
@@ -391,7 +393,7 @@ async function loadSerie(id){
       : `<p class="lead" style="margin-bottom:10px">Según JustWatch, ahora no está gratis en Colombia en ninguna plataforma. Puede que la encuentres en YouTube.</p>`)
     + (sub.length ? `<h3 style="font-size:15px;margin:18px 0 8px;color:var(--mute)">Con suscripción</h3>${provHTML(sub, d.name, wp.link, false)}` : '')
     + `<div class="acts" style="margin-top:14px">${yt}</div>`;
-  $('#dYtJump').onclick = () => { $('#dYtWrap').scrollIntoView({behavior:'smooth', block:'start'}); renderYt(d, {search:!!YT_KEY}); };
+  $('#dYtJump').onclick = () => { $('#dYtWrap').scrollIntoView({behavior:'smooth', block:'start'}); renderYt(d, {search:HAS_YT()}); };
 
   $('#dSeasonsWrap').hidden = !seasons.length;
   $('#dSeasons').innerHTML = seasons.map((s, i) => `<button data-season="${s.season_number}" aria-current="${i === 0}">${esc(s.name || 'Temporada ' + s.season_number)}</button>`).join('');
@@ -444,13 +446,14 @@ $('#dLink').addEventListener('submit', e => {
 /* ---------- Capítulos automáticos de YouTube ---------- */
 const YKEY = 'reelflix-yt';
 let YT_KEY = (() => { try { return localStorage.getItem(YKEY) || ''; } catch { return ''; } })();
+const HAS_YT = () => !!(YT_KEY || SERVER);
 const YTC = 'reelflix-ytc-';
 const ytCacheGet = k => { try { const o = JSON.parse(localStorage.getItem(YTC + k)); if (o && Date.now() - o.at < 7 * 864e5) return o.v; } catch {} return null; };
 const ytCacheSet = (k, v) => { try { localStorage.setItem(YTC + k, JSON.stringify({at:Date.now(), v})); } catch {} };
 async function ytApi(path, params){
-  if (!YT_KEY) { const e = new Error('sin clave'); e.reason = 'nokey'; throw e; }
-  const u = new URL('https://www.googleapis.com/youtube/v3/' + path);
-  u.searchParams.set('key', YT_KEY);
+  if (!HAS_YT()) { const e = new Error('sin clave'); e.reason = 'nokey'; throw e; }
+  const u = new URL(YT_KEY ? 'https://www.googleapis.com/youtube/v3/' + path : SERVER + '/yt/' + path);
+  if (YT_KEY) u.searchParams.set('key', YT_KEY);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   let r;
   try { r = await fetch(u); } catch { const e = new Error('red'); e.reason = 'network'; throw e; }
@@ -539,7 +542,7 @@ function bindYtKey(box, after){
 let ytState = null; // {d, pls, sel, items}
 async function renderYt(d, opts = {}){
   const box = $('#ytBox'), seq = serieSeq;
-  if (!YT_KEY || opts.bad) {
+  if (!HAS_YT() || opts.bad) {
     box.innerHTML = ytKeyCard(opts.bad);
     bindYtKey(box, () => renderYt(d, {search:true}));
     return;
@@ -679,7 +682,7 @@ $('#dEps').addEventListener('click', async e => {
   const btn = e.target.closest('[data-epplay]'); if (!btn || !serieData) return;
   const d = serieData, n = +btn.dataset.epplay, season = curSeason;
   const st = btn.parentElement.querySelector('.epst');
-  if (!YT_KEY) {
+  if (!HAS_YT()) {
     renderYt(d);
     $('#dYtWrap').scrollIntoView({behavior:'smooth', block:'start'});
     $('#dMsg').textContent = 'Primero pega tu clave de YouTube aquí arriba; luego toca otra vez “▶ Ver aquí”.';
@@ -716,7 +719,7 @@ function ytSearchBlock(q){
 }
 async function ytSearch(q){
   const out = $('#ytSRes');
-  if (!YT_KEY) { out.innerHTML = ytKeyCard(false); bindYtKey(out, () => ytSearch(q)); return; }
+  if (!HAS_YT()) { out.innerHTML = ytKeyCard(false); bindYtKey(out, () => ytSearch(q)); return; }
   out.innerHTML = '<div class="empty">Buscando en YouTube…</div>';
   try {
     const r = await ytApi('search', {part:'snippet', type:'video,playlist', q, maxResults:12, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
@@ -859,7 +862,7 @@ function ownHTML(){
 }
 async function loadMini(next){
   const box = $('#miniBox');
-  if (!YT_KEY) { box.innerHTML = ownHTML() + ytKeyCard(false); bindYtKey(box, () => loadMini()); return; }
+  if (!HAS_YT()) { box.innerHTML = ownHTML() + ytKeyCard(false); bindYtKey(box, () => loadMini()); return; }
   if (next) { miniSet = (miniSet + 1) % MINI_SETS.length; try { localStorage.setItem('reelflix-miniset', miniSet); } catch {} }
   const ck = 'mini2-' + miniSet;
   let data = null;

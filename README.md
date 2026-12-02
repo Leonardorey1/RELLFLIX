@@ -34,3 +34,10 @@ El APK se firma con una clave de prueba que GitHub genera en cada compilación. 
 - `web/propias.js` — series **propias o licenciadas** (videos .mp4). Son las únicas que se bloquean;
   los minidramas de YouTube siempre son gratis, como exigen las reglas de YouTube.
 - Las monedas se guardan en el respaldo de *Mi lista*.
+
+## Servidor intermedio (para que nadie tenga que pegar claves)
+
+`servidor/reelflix-servidor.js` es un Worker de Cloudflare (gratis) que guarda las claves de TMDB y
+YouTube como **variables secretas** (`TMDB_KEY`, `YT_KEY`) y responde a la app. Solo acepta pedidos
+desde `leonardorey1.github.io`. Con un espacio KV llamado `CACHE` comparte resultados entre todos los
+usuarios y gasta mucha menos cuota de YouTube. Su dirección se pone en `web/config.js`.
