@@ -107,6 +107,24 @@ input::placeholder{color:#6f86b3}
 .keybox h2{font:800 20px/1.2 Inter,sans-serif;margin:0 0 6px}
 .keybox p{color:#c9d8f5;margin:0 0 12px;max-width:62ch}
 .keybox small{color:var(--mute)}
+.manual{margin-top:16px;color:var(--mute)}
+.manual summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px}
+.manual form{margin-top:8px}
+.ytpl{display:grid;grid-template-columns:clamp(110px,28vw,180px) minmax(0,1fr);gap:12px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.ytpl .th{aspect-ratio:16/9;background:var(--card) center/cover}
+.ytpl div:last-child{padding:10px 10px 10px 0}
+.ytpl b{display:block;line-height:1.3}
+.ytpl small{color:var(--mute)}
+.yteps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px;margin-top:12px}
+.ytep{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;padding:0;text-align:left;min-height:68px}
+.ytep:hover,.ytep.on{border-color:var(--sky)}
+.ytep .th{aspect-ratio:16/9;background:var(--card) center/cover;height:100%}
+.ytep span{font-size:13px;line-height:1.3;padding-right:8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ytep b{color:var(--sky)}
+.alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.alt button{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alt button[aria-current=true]{border-color:var(--sky);color:var(--sky)}
+.small{font-size:13px;color:var(--mute);margin-top:12px}
 .warn{background:#3a2a07;border:1px solid #7a5a12;color:#ffe3a3;border-radius:10px;padding:12px 14px;margin:12px var(--px);font-size:14px}
 
 /* Ficha de serie */
@@ -301,12 +319,15 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
     <h2>Dónde verla en Colombia</h2>
     <div id="dProv"></div>
 
-    <h2>¿La encontraste completa en YouTube?</h2>
-    <p class="lead" style="margin-bottom:10px">Pega el enlace de la lista con los capítulos y la verás dentro de REELFLIX; recordará en qué capítulo vas.</p>
-    <form class="link" id="dLink">
-      <input id="dUrl" placeholder="youtube.com/playlist?list=… o archive.org/details/…" aria-label="Enlace de los capítulos">
-      <button class="btn p" type="submit">Guardar</button>
-    </form>
+    <h2>Capítulos en YouTube</h2>
+    <div id="ytBox"></div>
+    <details class="manual">
+      <summary>¿Tienes tu propio enlace? Pégalo aquí</summary>
+      <form class="link" id="dLink">
+        <input id="dUrl" placeholder="youtube.com/playlist?list=… o archive.org/details/…" aria-label="Enlace de los capítulos">
+        <button class="btn p" type="submit">Guardar</button>
+      </form>
+    </details>
     <p class="msg" id="dMsg" role="status"></p>
 
     <div id="dSeasonsWrap">
@@ -342,11 +363,12 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
 
   <div class="backup">
     <h2>Respaldo de tu lista</h2>
-    <p>Tu lista (y la clave del catálogo) se guarda solo en este teléfono. Copia el respaldo y guárdalo (por ejemplo, envíatelo por WhatsApp) para recuperarlo si cambias de celular o reinstalas la app.</p>
+    <p>Tu lista (y tus claves) se guarda solo en este teléfono. Copia el respaldo y guárdalo (por ejemplo, envíatelo por WhatsApp) para recuperarlo si cambias de celular o reinstalas la app.</p>
     <div class="acts">
       <button class="btn p sm" id="bkCopy" type="button">Copiar respaldo</button>
       <button class="btn b sm" id="bkShow" type="button">Restaurar</button>
       <button class="btn b sm" id="keyChange" type="button">Cambiar clave del catálogo</button>
+      <button class="btn b sm" id="ytKeyChange" type="button">Cambiar clave de YouTube</button>
     </div>
     <div id="bkBox" hidden>
       <textarea id="bkText" placeholder="Pega aquí tu respaldo" aria-label="Respaldo"></textarea>
