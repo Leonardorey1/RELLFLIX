@@ -3,155 +3,266 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#120d14">
+<meta name="theme-color" content="#040a17">
 <title>REELFLIX — Miniseries gratis</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#120d14;--panel:#1d1621;--line:#2f2535;--ink:#f6eef2;--mute:#b3a5ae;--red:#ff4d5e;--gold:#ffc24b}
+:root{--bg:#040a17;--bg2:#0a1630;--card:#0f2147;--line:#1b3263;--ink:#eef4ff;--mute:#9fb3d9;--blue:#1f6bff;--sky:#4da3ff;--ice:#a8d4ff}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;
-  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 a{color:inherit}
-header{display:flex;align-items:center;gap:12px;padding:18px max(4vw,16px);position:sticky;top:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);z-index:5;border-bottom:1px solid var(--line)}
-.logo{font:24px/1 "Archivo Black",Impact,sans-serif;letter-spacing:.5px}
-.logo span{color:var(--red)}
-nav{margin-left:auto;display:flex;gap:6px}
-nav button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:10px 16px;font:600 14px Inter,sans-serif;cursor:pointer;min-height:44px}
-nav button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-main{max-width:1180px;margin:0 auto;padding:24px max(4vw,16px) 80px}
-h1{font:clamp(30px,5vw,48px)/1.05 "Archivo Black",Impact,sans-serif;margin:8px 0 10px;text-wrap:balance}
-h2{font:22px/1.2 "Archivo Black",Impact,sans-serif;margin:36px 0 14px}
-.lead{color:var(--mute);max-width:62ch;margin:0 0 20px}
-.search{display:flex;gap:8px;flex-wrap:wrap}
-input,select{font:16px Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;width:100%}
-.search input{flex:1 1 260px;width:auto}
-input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.btn{background:var(--red);color:#fff;border:0;border-radius:12px;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:48px;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
-.btn.ghost{background:var(--panel);border:1px solid var(--line);color:var(--ink)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.chips a{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:10px 14px;text-decoration:none;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
-.chips a:hover{border-color:var(--gold)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;transition:transform .15s}
-.card:hover{transform:translateY(-3px)}
-.art{height:110px;display:grid;place-items:center;font:28px/1 "Archivo Black",Impact,sans-serif;color:#fff;letter-spacing:.5px}
-.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
-.body b{font-size:17px}
-.body p{margin:0;color:var(--mute);font-size:14px}
-.tag{font-size:13px;color:var(--gold)}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
-.row .btn{padding:10px 14px;min-height:44px;font-size:14px}
-.player{background:#000;border-radius:18px;overflow:hidden;aspect-ratio:16/9;margin-bottom:12px}
-.player iframe{width:100%;height:100%;border:0;display:block}
-.now{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
-form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
-.msg{font-size:14px;color:var(--gold);min-height:1.5em;margin:8px 0 0}
-.empty{border:1px dashed var(--line);border-radius:18px;padding:28px;color:var(--mute);text-align:center}
-.note{font-size:13px;color:var(--mute);margin-top:30px;max-width:70ch}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 [hidden]{display:none!important}
-@media(max-width:640px){form.add{grid-template-columns:1fr}header{flex-wrap:wrap}nav{margin-left:0;width:100%}nav button{flex:1}}
-@media(prefers-reduced-motion:reduce){.card{transition:none}}
+
+/* Barra superior */
+.top{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;gap:22px;padding:calc(12px + env(safe-area-inset-top)) max(4vw,16px) 12px;
+  background:linear-gradient(180deg,rgba(4,10,23,.95),rgba(4,10,23,0));transition:background .25s}
+.top.solid{background:rgba(4,10,23,.97);box-shadow:0 1px 0 var(--line)}
+.logo{font:34px/1 "Bebas Neue",Impact,sans-serif;letter-spacing:1.5px;color:var(--sky);text-shadow:0 0 18px rgba(31,107,255,.55);cursor:pointer;background:none;border:0;padding:0}
+.logo b{color:var(--ink);font-weight:400}
+.links{display:flex;gap:18px}
+.links button{background:none;border:0;cursor:pointer;color:var(--mute);font-size:15px;padding:8px 0}
+.links button[aria-current=true]{color:var(--ink);font-weight:800}
+.top .sbtn{margin-left:auto;background:none;border:0;cursor:pointer;width:44px;height:44px;display:grid;place-items:center}
+
+/* Portada */
+.hero{position:relative;min-height:min(78vh,640px);display:flex;align-items:flex-end;padding:120px max(4vw,16px) 56px;overflow:hidden;
+  background:radial-gradient(ellipse 70% 60% at 78% 30%,rgba(77,163,255,.45),transparent 60%),radial-gradient(ellipse 60% 70% at 20% 90%,rgba(31,107,255,.35),transparent 70%),linear-gradient(160deg,#0b2a6b 0%,#061433 55%,var(--bg) 100%)}
+.hero::after{content:"";position:absolute;inset:auto 0 0;height:140px;background:linear-gradient(0deg,var(--bg),transparent)}
+.reels{position:absolute;right:-4%;top:14%;width:min(52vw,560px);aspect-ratio:1;opacity:.9}
+.reels svg{width:100%;height:100%}
+.hero .in{position:relative;z-index:1;max-width:620px}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--ice);margin-bottom:10px}
+.badge i{width:22px;height:22px;border-radius:5px;background:var(--blue);display:grid;place-items:center;font:16px/1 "Bebas Neue";color:#fff;font-style:normal}
+h1{font:clamp(44px,8vw,84px)/.95 "Bebas Neue",Impact,sans-serif;letter-spacing:1px;margin:0 0 12px;text-wrap:balance}
+.hero p{color:#c9d8f5;font-size:17px;margin:0 0 22px;max-width:52ch}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:8px;padding:12px 22px;min-height:48px;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none}
+.btn.w{background:#fff;color:#04112e}
+.btn.b{background:rgba(120,160,230,.28);color:#fff;backdrop-filter:blur(4px)}
+.btn.p{background:var(--blue);color:#fff}
+
+/* Buscador */
+.search{padding:0 max(4vw,16px);margin:-10px 0 8px;position:relative;z-index:2}
+.search form{display:flex;gap:8px;max-width:760px}
+input{font:16px Inter,sans-serif;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-height:48px;width:100%}
+input::placeholder{color:#6f86b3}
+
+/* Filas */
+.rowwrap{padding:18px 0 6px}
+.rowwrap h2{font:800 20px/1.2 Inter,sans-serif;margin:0 max(4vw,16px) 10px}
+.row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:max(4vw,16px);padding:6px max(4vw,16px) 14px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.tile{flex:0 0 clamp(150px,42vw,260px);scroll-snap-align:start;aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden;text-decoration:none;color:#fff;border:0;padding:0;cursor:pointer;text-align:left;
+  transition:transform .2s,box-shadow .2s;background:var(--card)}
+.tile:hover{transform:scale(1.05);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:1}
+.tile .bgc{position:absolute;inset:0}
+.tile .nm{position:absolute;inset:0;display:grid;place-items:center;font:clamp(22px,5vw,32px)/1 "Bebas Neue",Impact,sans-serif;letter-spacing:1px;text-align:center;padding:8px;text-shadow:0 2px 10px rgba(0,0,0,.4)}
+.tile .ft{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;font-size:12px;font-weight:600;background:linear-gradient(0deg,rgba(0,0,0,.75),transparent);display:flex;justify-content:space-between;gap:6px}
+.tile .ft span:last-child{color:var(--ice)}
+.tile.tall{flex-basis:clamp(120px,30vw,180px);aspect-ratio:2/3}
+.tile.tall .nm{font-size:clamp(20px,4.6vw,28px);align-items:end;padding-bottom:22px}
+.res a{flex:0 0 auto;scroll-snap-align:start;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-size:14px;white-space:nowrap}
+.res a:hover{border-color:var(--sky)}
+
+/* Mi lista */
+.page{padding:calc(84px + env(safe-area-inset-top)) max(4vw,16px) 24px;max-width:1240px;margin:0 auto}
+.page h1{font-size:clamp(40px,7vw,64px)}
+.lead{color:var(--mute);max-width:62ch;margin:0 0 18px}
+.player{background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;box-shadow:0 20px 60px rgba(31,107,255,.25)}
+.player iframe{width:100%;height:100%;border:0;display:block}
+.now{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 26px}
+.now b{font-size:18px}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px}
+.msg{font-size:14px;color:var(--ice);min-height:1.5em;margin:8px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.item{background:var(--bg2);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.item .tile{width:100%;flex:none;border-radius:0}
+.item .tile:hover{transform:none;box-shadow:none}
+.item .info{padding:10px 12px 12px}
+.item .info b{display:block}
+.item .info small{color:var(--mute)}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acts .btn{padding:8px 14px;min-height:44px;font-size:14px}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:28px;color:var(--mute);text-align:center}
+.note{font-size:13px;color:#7489b3;margin:26px max(4vw,16px) 10px;max-width:70ch}
+
+/* Barra inferior (celular) */
+.tabs{position:fixed;inset:auto 0 0;z-index:20;display:none;background:rgba(4,10,23,.97);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute);min-height:52px;justify-content:center}
+.tabs button[aria-current=true]{color:var(--ink)}
+.tabs button[aria-current=true] svg{color:var(--sky)}
+@media(max-width:720px){
+  .links{display:none}.tabs{display:flex}
+  .reels{width:78vw;right:-22%;top:10%;opacity:.55}
+  form.add{grid-template-columns:1fr}
+  .hero{min-height:70vh;padding-bottom:44px}
+}
+@media(min-width:721px){body{padding-bottom:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tile{transition:none}.reels g{animation:none!important}}
+@keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">REEL<span>FLIX</span></div>
-  <nav>
+
+<header class="top" id="top">
+  <button class="logo" data-v="inicio" aria-label="REELFLIX, inicio">REEL<b>FLIX</b></button>
+  <nav class="links">
     <button data-v="inicio" aria-current="true">Inicio</button>
     <button data-v="lista">Mi lista</button>
   </nav>
+  <button class="sbtn" data-v="buscar" aria-label="Buscar">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+  </button>
 </header>
 
-<main>
-  <section id="v-inicio">
-    <h1>Miniseries gratis, todas en un lugar</h1>
-    <p class="lead">Busca un título y te llevo directo a las plataformas gratuitas y legales que lo pueden tener.</p>
-    <form class="search" id="sf">
-      <input id="q" type="search" placeholder="Ej. Chernobyl, La casa de papel, novela turca…" autocomplete="off" aria-label="Buscar miniserie">
-      <button class="btn" type="submit">Buscar</button>
-    </form>
-    <div class="chips" id="results" hidden></div>
-
-    <h2>Plataformas gratuitas</h2>
-    <div class="grid" id="platforms"></div>
-
-    <h2>Ideas para empezar</h2>
-    <div class="chips" id="ideas"></div>
-
-    <p class="note">REELFLIX no aloja ningún video. Las plataformas se abren en su app o web oficial y se financian con anuncios. Lo que hay en cada una depende de tu país.</p>
-  </section>
-
-  <section id="v-lista" hidden>
-    <h1>Mi lista</h1>
-    <p class="lead">Pega un enlace de YouTube (video o lista de reproducción) o de Internet Archive y se reproduce aquí mismo. Otros enlaces se abren en su plataforma.</p>
-    <div id="nowWrap" hidden>
-      <div class="player"><iframe id="frame" title="Reproductor" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-      <div class="now"><b id="nowTitle"></b><button class="btn ghost" id="close" type="button">Cerrar reproductor</button></div>
+<section id="v-inicio">
+  <div class="hero">
+    <div class="reels" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <defs><radialGradient id="rg" cx=".4" cy=".35"><stop offset="0" stop-color="#bfe0ff"/><stop offset=".6" stop-color="#4da3ff"/><stop offset="1" stop-color="#1f6bff"/></radialGradient></defs>
+        <g style="transform-origin:100px 100px;animation:spin 40s linear infinite">
+          <circle cx="100" cy="100" r="92" fill="url(#rg)" opacity=".9"/>
+          <circle cx="100" cy="100" r="16" fill="#061433"/>
+          <g fill="#061433"><circle cx="100" cy="48" r="20"/><circle cx="145" cy="74" r="20"/><circle cx="145" cy="126" r="20"/><circle cx="100" cy="152" r="20"/><circle cx="55" cy="126" r="20"/><circle cx="55" cy="74" r="20"/></g>
+          <circle cx="100" cy="100" r="92" fill="none" stroke="#a8d4ff" stroke-width="2" opacity=".6"/>
+        </g>
+      </svg>
     </div>
-    <form class="add" id="af">
-      <input id="t" placeholder="Título (ej. Cuéntame cómo pasó)" required aria-label="Título">
-      <input id="u" placeholder="Enlace: youtube.com/playlist?list=… o archive.org/details/…" required aria-label="Enlace">
-      <button class="btn" type="submit">Agregar</button>
+    <div class="in">
+      <div class="badge"><i>R</i> MINISERIES GRATIS</div>
+      <h1>Todas tus miniseries gratis en un solo lugar</h1>
+      <p>Tubi, Pluto TV, ViX, YouTube y más plataformas legales. Busca un título y te llevo directo a verlo.</p>
+      <div class="cta">
+        <button class="btn w" id="goSearch"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> Buscar una serie</button>
+        <button class="btn b" data-v="lista">+ Mi lista</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="search" id="buscar">
+    <form id="sf">
+      <input id="q" type="search" placeholder="Títulos, géneros, países…" autocomplete="off" aria-label="Buscar miniserie">
+      <button class="btn p" type="submit">Buscar</button>
     </form>
-    <p class="msg" id="msg" role="status"></p>
-    <div class="grid" id="mine"></div>
-  </section>
-</main>
+  </div>
+
+  <div class="rowwrap" id="resWrap" hidden>
+    <h2 id="resTitle">Resultados</h2>
+    <div class="row res" id="results"></div>
+  </div>
+
+  <div class="rowwrap" id="mineRow" hidden>
+    <h2>Continuar viendo</h2>
+    <div class="row" id="mineTiles"></div>
+  </div>
+
+  <div class="rowwrap">
+    <h2>Plataformas gratuitas</h2>
+    <div class="row" id="platforms"></div>
+  </div>
+
+  <div class="rowwrap">
+    <h2>Explora por género</h2>
+    <div class="row" id="genres"></div>
+  </div>
+
+  <p class="note">REELFLIX no aloja ningún video. Las plataformas se abren en su app o web oficial y se financian con anuncios; lo disponible depende de tu país.</p>
+</section>
+
+<section id="v-lista" class="page" hidden>
+  <h1>Mi lista</h1>
+  <p class="lead">Pega un enlace de YouTube (video o lista con todos los capítulos) o de Internet Archive y se reproduce aquí. Otros enlaces se abren en su plataforma.</p>
+  <div id="nowWrap" hidden>
+    <div class="player"><iframe id="frame" title="Reproductor" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    <div class="now"><b id="nowTitle"></b><button class="btn b" id="close" type="button">Cerrar</button></div>
+  </div>
+  <form class="add" id="af">
+    <input id="t" placeholder="Título (ej. Cuéntame cómo pasó)" required aria-label="Título">
+    <input id="u" placeholder="Enlace: youtube.com/playlist?list=… o archive.org/details/…" required aria-label="Enlace">
+    <button class="btn p" type="submit">Agregar</button>
+  </form>
+  <p class="msg" id="msg" role="status"></p>
+  <div class="grid" id="mine"></div>
+</section>
+
+<nav class="tabs" aria-label="Navegación">
+  <button data-v="inicio" aria-current="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Inicio</button>
+  <button data-v="buscar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar</button>
+  <button data-v="lista"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
+</nav>
 
 <script>
 {
 const PLATFORMS = [
-  {n:'Tubi', c:'#7b2cf5', d:'Uno de los catálogos gratis más grandes, con mucho contenido en español.', url:'https://tubitv.com', s:q=>'https://tubitv.com/search/'+encodeURIComponent(q)},
-  {n:'Pluto TV', c:'#1d1d1d', d:'Canales en vivo de series y novelas, y contenido a la carta.', url:'https://pluto.tv'},
-  {n:'ViX', c:'#ff5b00', d:'Telenovelas, series y miniseries latinas con plan gratuito.', url:'https://vix.com'},
-  {n:'Plex', c:'#e5a00d', d:'Películas y series gratis con anuncios.', url:'https://watch.plex.tv'},
-  {n:'Canela.TV', c:'#c2185b', d:'Streaming gratuito en español: series, novelas y cine.', url:'https://www.canela.tv'},
-  {n:'RTVE Play', c:'#d6001c', d:'Series y miniseries de la televisión pública española.', url:'https://www.rtve.es/play/'},
-  {n:'YouTube', c:'#ff0000', d:'Canales oficiales que suben series completas. Se reproduce dentro de REELFLIX.', url:'https://www.youtube.com', s:q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q+' serie completa'), inApp:true},
-  {n:'Internet Archive', c:'#2c4a6b', d:'Series clásicas de dominio público. Se reproduce dentro de REELFLIX.', url:'https://archive.org/details/movies', s:q=>'https://archive.org/search?query='+encodeURIComponent(q)+'&and[]=mediatype%3A%22movies%22', inApp:true},
+  {n:'Tubi', g:['#2a5cff','#0b1f66'], d:'Gran catálogo', url:'https://tubitv.com', s:q=>'https://tubitv.com/search/'+encodeURIComponent(q)},
+  {n:'Pluto TV', g:['#1d4fd6','#081640'], d:'Canales en vivo', url:'https://pluto.tv'},
+  {n:'ViX', g:['#3a7bff','#0a2a7a'], d:'Novelas latinas', url:'https://vix.com'},
+  {n:'YouTube', g:['#4da3ff','#0d3c94'], d:'Series completas', url:'https://www.youtube.com', s:q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q+' serie completa'), inApp:true},
+  {n:'Plex', g:['#2f6fe0','#0a1d55'], d:'Series con anuncios', url:'https://watch.plex.tv'},
+  {n:'Canela.TV', g:['#5b8cff','#16307a'], d:'En español', url:'https://www.canela.tv'},
+  {n:'RTVE Play', g:['#2a66d9','#0b2459'], d:'Series españolas', url:'https://www.rtve.es/play/'},
+  {n:'Internet Archive', g:['#6fb6ff','#123a80'], d:'Clásicos', url:'https://archive.org/details/movies', s:q=>'https://archive.org/search?query='+encodeURIComponent(q)+'&and[]=mediatype%3A%22movies%22', inApp:true},
 ];
-const IDEAS = ['Miniserie española','Novela turca en español','Dorama completo','Serie documental','Miniserie histórica','Thriller policiaco'];
+const GENRES = [
+  ['Miniserie española','#1f6bff'],['Novela turca','#2b59c3'],['Dorama','#3f8cff'],['Thriller policiaco','#163f99'],
+  ['Documental','#2f7fd8'],['Miniserie histórica','#1d4fa8'],['Novela mexicana','#3569e0'],['Ciencia ficción','#0f3a8a']
+];
 const KEY = 'reelflix-lista';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const grad = (a,b) => `linear-gradient(135deg,${a},${b})`;
 
 /* Navegación */
 function show(v){
-  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-current', b.dataset.v === v);
-  $('#v-inicio').hidden = v !== 'inicio';
-  $('#v-lista').hidden = v !== 'lista';
+  const view = v === 'lista' ? 'lista' : 'inicio';
+  for (const b of document.querySelectorAll('[data-v]')) if (b.hasAttribute('aria-current')) b.setAttribute('aria-current', b.dataset.v === v);
+  $('#v-inicio').hidden = view !== 'inicio';
+  $('#v-lista').hidden = view !== 'lista';
+  if (v === 'buscar') { $('#buscar').scrollIntoView({block:'center'}); $('#q').focus(); }
+  else window.scrollTo(0, 0);
+  if (view === 'inicio') renderMineRow();
 }
-for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => { show(b.dataset.v); location.hash = b.dataset.v; });
-if (location.hash === '#lista') show('lista');
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  show(b.dataset.v); try { history.replaceState(null, '', '#' + b.dataset.v); } catch {}
+});
+$('#goSearch').addEventListener('click', () => show('buscar'));
+addEventListener('scroll', () => $('#top').classList.toggle('solid', scrollY > 40), {passive:true});
 
-/* Plataformas */
+/* Plataformas y géneros */
 $('#platforms').innerHTML = PLATFORMS.map(p => `
-  <a class="card" href="${p.url}" target="_blank" rel="noopener">
-    <div class="art" style="background:${p.c}">${esc(p.n)}</div>
-    <div class="body"><b>${esc(p.n)}</b><p>${esc(p.d)}</p>
-      <span class="tag">${p.inApp ? 'Se ve dentro de la app' : 'Abre la app oficial'}</span></div>
+  <a class="tile" href="${p.url}" target="_blank" rel="noopener">
+    <div class="bgc" style="background:${grad(p.g[0], p.g[1])}"></div>
+    <div class="nm">${esc(p.n)}</div>
+    <div class="ft"><span>${esc(p.d)}</span><span>${p.inApp ? 'Ver aquí' : 'App oficial'}</span></div>
   </a>`).join('');
+$('#genres').innerHTML = GENRES.map(([g, c]) => `
+  <button class="tile tall" data-g="${esc(g)}">
+    <div class="bgc" style="background:${grad(c, '#040a17')}"></div>
+    <div class="nm">${esc(g)}</div>
+  </button>`).join('');
+$('#genres').addEventListener('click', e => {
+  const t = e.target.closest('[data-g]'); if (!t) return;
+  $('#q').value = t.dataset.g; search(t.dataset.g);
+});
 
 /* Búsqueda */
 function search(q){
   q = q.trim(); if (!q) return;
-  const r = $('#results');
-  r.innerHTML = PLATFORMS.map(p => {
-    const href = p.s ? p.s(q) : p.url;
-    return `<a href="${esc(href)}" target="_blank" rel="noopener">${p.s ? 'Buscar en' : 'Abrir'} ${esc(p.n)} →</a>`;
-  }).join('');
-  r.hidden = false;
+  $('#resTitle').textContent = `Ver “${q}” en…`;
+  $('#results').innerHTML = PLATFORMS.map(p =>
+    `<a href="${esc(p.s ? p.s(q) : p.url)}" target="_blank" rel="noopener">${p.s ? 'Buscar en' : 'Abrir'} ${esc(p.n)} →</a>`).join('');
+  $('#resWrap').hidden = false;
+  $('#resWrap').scrollIntoView({behavior:'smooth', block:'center'});
 }
 $('#sf').addEventListener('submit', e => { e.preventDefault(); search($('#q').value); });
-$('#ideas').innerHTML = IDEAS.map(i => `<a href="#" data-i="${esc(i)}">${esc(i)}</a>`).join('');
-$('#ideas').addEventListener('click', e => {
-  const a = e.target.closest('a[data-i]'); if (!a) return;
-  e.preventDefault(); $('#q').value = a.dataset.i; search(a.dataset.i); $('#q').scrollIntoView({behavior:'smooth', block:'center'});
-});
 
 /* Convertir enlace en reproductor */
 function embed(raw){
@@ -171,40 +282,48 @@ function embed(raw){
   }
   return null;
 }
+const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
 
 /* Mi lista */
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
 function save(l){ try { localStorage.setItem(KEY, JSON.stringify(l)); } catch {} }
 let list = load();
 
+function tileFor(it, i, extra){
+  const e = embed(it.url);
+  const c = e ? (e.kind === 'YouTube' ? ['#4da3ff','#0d3c94'] : ['#6fb6ff','#123a80']) : ['#2a4d8f','#0a1630'];
+  return `<button class="tile" data-play="${i}" ${extra || ''}>
+    <div class="bgc" style="background:${grad(c[0], c[1])}"></div>
+    <div class="nm">${esc(it.t)}</div>
+    <div class="ft"><span>${esc(e ? e.kind : hostOf(it.url))}</span><span>${e ? '▶ Ver' : 'Abrir ↗'}</span></div>
+  </button>`;
+}
+function play(i){
+  const it = list[i]; if (!it) return;
+  const e = embed(it.url);
+  if (!e) { const a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; a.click(); return; }
+  show('lista');
+  $('#frame').src = e.src; $('#nowTitle').textContent = it.t; $('#nowWrap').hidden = false;
+}
+function renderMineRow(){
+  $('#mineRow').hidden = !list.length;
+  $('#mineTiles').innerHTML = list.map((it, i) => tileFor(it, i)).join('');
+}
 function render(){
+  renderMineRow();
   const g = $('#mine');
   if (!list.length) { g.innerHTML = '<div class="empty">Tu lista está vacía. Agrega tu primera miniserie con el formulario de arriba.</div>'; return; }
-  g.innerHTML = list.map((it, i) => {
-    const e = embed(it.url);
-    const host = (() => { try { return new URL(it.url).hostname.replace(/^www\./,''); } catch { return ''; } })();
-    return `<div class="card">
-      <div class="art" style="background:${e ? (e.kind === 'YouTube' ? '#ff0000' : '#2c4a6b') : '#3a2d40'}">${esc(e ? e.kind : host || 'Enlace')}</div>
-      <div class="body"><b>${esc(it.t)}</b><p>${esc(host)}</p>
-        <div class="row">
-          ${e ? `<button class="btn" data-play="${i}">▶ Ver aquí</button>` : `<a class="btn" href="${esc(it.url)}" target="_blank" rel="noopener">Abrir</a>`}
-          <button class="btn ghost" data-del="${i}" aria-label="Quitar ${esc(it.t)}">Quitar</button>
-        </div></div></div>`;
-  }).join('');
+  g.innerHTML = list.map((it, i) => `<div class="item">${tileFor(it, i)}
+    <div class="info"><b>${esc(it.t)}</b><small>${esc(hostOf(it.url))}</small>
+      <div class="acts"><button class="btn b" data-del="${i}" aria-label="Quitar ${esc(it.t)}">Quitar</button></div></div></div>`).join('');
 }
-
-$('#mine').addEventListener('click', e => {
-  const p = e.target.closest('[data-play]'), d = e.target.closest('[data-del]');
-  if (p) {
-    const it = list[+p.dataset.play], em = embed(it.url);
-    $('#frame').src = em.src; $('#nowTitle').textContent = it.t; $('#nowWrap').hidden = false;
-    $('#nowWrap').scrollIntoView({behavior:'smooth'});
-  }
-  if (d) {
-    const removed = list.splice(+d.dataset.del, 1)[0]; save(list); render();
-    $('#msg').innerHTML = `Quitaste “${esc(removed.t)}”. <a href="#" id="undo">Deshacer</a>`;
-    $('#undo').onclick = ev => { ev.preventDefault(); list.splice(+d.dataset.del, 0, removed); save(list); render(); $('#msg').textContent = ''; };
-  }
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-play]');
+  if (p) { play(+p.dataset.play); return; }
+  const d = e.target.closest('[data-del]'); if (!d) return;
+  const idx = +d.dataset.del, removed = list.splice(idx, 1)[0]; save(list); render();
+  $('#msg').innerHTML = `Quitaste “${esc(removed.t)}”. <a href="#" id="undo">Deshacer</a>`;
+  $('#undo').onclick = ev => { ev.preventDefault(); list.splice(idx, 0, removed); save(list); render(); $('#msg').textContent = ''; };
 });
 $('#close').addEventListener('click', () => { $('#frame').src = 'about:blank'; $('#nowWrap').hidden = true; });
 
@@ -213,12 +332,14 @@ $('#af').addEventListener('submit', e => {
   const t = $('#t').value.trim(), url = $('#u').value.trim();
   try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { $('#msg').textContent = 'Ese enlace no es válido. Debe empezar con https://'; return; }
   list.unshift({t, url}); save(list); render();
-  $('#msg').textContent = embed(url) ? `“${t}” se agregó y se puede ver dentro de la app.` : `“${t}” se agregó. Se abrirá en su plataforma.`;
+  $('#msg').textContent = embed(url) ? `“${t}” se agregó y se puede ver aquí.` : `“${t}” se agregó. Se abrirá en su plataforma.`;
   $('#af').reset();
 });
-render();
 
-/* Instalable sin conexión */
+render();
+const start = location.hash.slice(1);
+if (start === 'lista' || start === 'buscar') show(start);
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
