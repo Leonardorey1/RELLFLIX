@@ -846,9 +846,19 @@ async function loadSeriesEps(g){
   return ok;
 }
 
+/* Series propias o licenciadas (propias.js): las únicas que usan monedas */
+const OWN = (window.REELFLIX_PROPIAS || []).filter(g => g && g.key && Array.isArray(g.eps) && g.eps.length);
+function ownHTML(){
+  if (!OWN.length) return '';
+  return `<h2>Series REELFLIX <small class="pwtag">Cap. 1–${Wallet.FREE_EPS} gratis · 🪙 ${Wallet.coins}</small></h2><div class="vgrid">${OWN.map((g, i) => {
+    const pr = miniProg[g.key];
+    return `<button class="vtile own" type="button" data-own="${i}" style="${g.thumb ? `background-image:url(&quot;${esc(g.thumb)}&quot;)` : ''}">
+      <i>${esc(pr ? `Sigue en el cap. ${pr.n}` : `${g.eps.length} capítulos`)}</i><span>${esc(g.name)}<br><small style="font-weight:400">${esc(g.ch || '')}</small></span></button>`;
+  }).join('')}</div>`;
+}
 async function loadMini(next){
   const box = $('#miniBox');
-  if (!YT_KEY) { box.innerHTML = ytKeyCard(false); bindYtKey(box, () => loadMini()); return; }
+  if (!YT_KEY) { box.innerHTML = ownHTML() + ytKeyCard(false); bindYtKey(box, () => loadMini()); return; }
   if (next) { miniSet = (miniSet + 1) % MINI_SETS.length; try { localStorage.setItem('reelflix-miniset', miniSet); } catch {} }
   const ck = 'mini2-' + miniSet;
   let data = null;
@@ -865,8 +875,8 @@ async function loadMini(next){
       ytCacheSet(ck, data);
     } catch (e) {
       miniLoading = false;
-      if (ytBadKey(e)) { box.innerHTML = ytKeyCard(true); bindYtKey(box, () => loadMini()); }
-      else box.innerHTML = `<div class="empty">${ytErrMsg(e)}</div>`;
+      if (ytBadKey(e)) { box.innerHTML = ownHTML() + ytKeyCard(true); bindYtKey(box, () => loadMini()); }
+      else box.innerHTML = ownHTML() + `<div class="empty">${ytErrMsg(e)}</div>`;
       return;
     }
     miniLoading = false;
@@ -883,7 +893,7 @@ function renderMini(){
       <i>${esc(badge)}</i><span>${esc(g.name)}<br><small style="font-weight:400">${esc(g.ch)}</small></span></button>`;
   };
   const cont = miniSeries.map((g, i) => [g, i]).filter(([g]) => miniProg[g.key]).sort((a, b) => miniProg[b[0].key].at - miniProg[a[0].key].at);
-  box.innerHTML =
+  box.innerHTML = ownHTML() +
     (cont.length ? `<h2>Continuar viendo</h2><div class="vgrid">${cont.map(([g, i]) => card(g, i)).join('')}</div>` : '')
     + (miniSeries.length ? `<h2>Series de minidramas</h2><div class="vgrid">${miniSeries.map(card).join('')}</div>` : '')
     + (miniLong.length ? `<h2>Minidramas completos</h2><div class="yteps">${miniLong.map((x, i) => `<button class="ytep" type="button" data-mlong="${i}">
@@ -896,6 +906,14 @@ function renderMini(){
   $('#miniNext').onclick = () => loadMini(true);
 }
 $('#miniBox').addEventListener('click', async e => {
+  const o = e.target.closest('[data-own]');
+  if (o) {
+    const g = OWN[+o.dataset.own]; if (!g) return;
+    feedItems = g.eps; feedSeries = g;
+    const pr = miniProg[g.key];
+    feedIdx = pr ? Math.max(0, g.eps.findIndex(x => x.n === pr.n)) : 0;
+    go('feed'); return;
+  }
   const s = e.target.closest('[data-ser]');
   if (s) {
     const g = miniSeries[+s.dataset.ser]; if (!g || s.disabled) return;
@@ -926,7 +944,7 @@ function openFeed(){
   document.body.style.overflow = 'hidden';
   const total = feedItems.length;
   list.innerHTML = feedItems.map((x, i) => `<div class="slide" data-i="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}">
-      <div class="tap"></div><div class="pz">▶</div>
+      <div class="tap"></div><div class="pz">▶</div>${Wallet.canWatch(feedSeries, x) ? '' : Wallet.paywallHTML(feedSeries, x)}
       <div class="cap">${feedSeries ? `${esc(feedSeries.name)}<small>Capítulo ${x.n} · ${i + 1} de ${total}</small>` : `${esc(x.title)}<small>${esc(x.ch)} · ${i + 1} de ${total}</small>`}</div></div>`).join('')
     + (feedSeries ? `<div class="slide end"><div class="cap" style="position:static;background:none;text-align:center;padding:24px">Terminaste los capítulos disponibles de ${esc(feedSeries.name)}<small>Busca otra serie en Minidramas</small></div></div>` : '');
   feedActive = -1;
@@ -942,9 +960,18 @@ function activate(i){
   for (const sl of $('#feedList').children) {
     if (!sl.dataset.i) continue;
     const on = +sl.dataset.i === i;
-    const fr = sl.querySelector('iframe');
+    const fr = sl.querySelector('iframe, video');
     if (on && !fr) {
       const x = feedItems[i];
+      if (!Wallet.canWatch(feedSeries, x)) continue;   // bloqueado: no se reproduce, queda el paywall
+      if (x.src) {
+        const v = document.createElement('video');
+        v.src = x.src; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+        v.onended = () => { if (+sl.dataset.i === feedActive) feedMove(1); };
+        sl.insertBefore(v, sl.firstChild); sl.classList.remove('paused');
+        v.play().catch(() => sl.classList.add('paused'));
+        continue;
+      }
       const f = document.createElement('iframe');
       f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(x.id)}?autoplay=1&playsinline=1&rel=0&controls=0&modestbranding=1&enablejsapi=1&hl=es&cc_lang_pref=es&origin=${encodeURIComponent(location.origin)}`;
       f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.title = x.title;
@@ -954,8 +981,33 @@ function activate(i){
     } else if (!on && fr) { fr.remove(); sl.classList.remove('paused'); }
   }
 }
-function ytCmd(sl, func){ const f = sl && sl.querySelector('iframe'); if (f) try { f.contentWindow.postMessage(JSON.stringify({event:'command', func, args:[]}), '*'); } catch {} }
+function ytCmd(sl, func){
+  const v = sl && sl.querySelector('video');
+  if (v) { func === 'pauseVideo' ? v.pause() : v.play().catch(() => {}); return; }
+  const f = sl && sl.querySelector('iframe'); if (f) try { f.contentWindow.postMessage(JSON.stringify({event:'command', func, args:[]}), '*'); } catch {}
+}
+/* Paywall: desbloquear con monedas o con un anuncio */
+function unlockSlide(sl){
+  const pw = sl.querySelector('.paywall'); pw && pw.remove();
+  if (+sl.dataset.i === feedActive) { feedActive = -1; activate(+sl.dataset.i); }
+}
+function refreshPaywalls(){
+  if ($('#feed').hidden || !feedSeries) return;
+  for (const sl of $('#feedList').children) {
+    const pw = sl.querySelector('.paywall'); if (!pw) continue;
+    const x = feedItems[+sl.dataset.i];
+    if (Wallet.canWatch(feedSeries, x)) unlockSlide(sl); else pw.outerHTML = Wallet.paywallHTML(feedSeries, x);
+  }
+}
+document.addEventListener('wallet', refreshPaywalls);
 $('#feedList').addEventListener('click', e => {
+  const pb = e.target.closest('[data-unlock], [data-ad]');
+  if (pb) {
+    const sl = pb.closest('.slide'), x = feedItems[+sl.dataset.i], ser = feedSeries;
+    if (pb.hasAttribute('data-unlock')) { if (Wallet.spend(ser, x)) unlockSlide(sl); }
+    else Wallet.showAd(() => { Wallet.grantByAd(ser, x); unlockSlide(sl); });
+    return;
+  }
   const sl = e.target.closest('.slide'); if (!sl || !e.target.closest('.tap')) return;
   const paused = sl.classList.toggle('paused');
   ytCmd(sl, paused ? 'pauseVideo' : 'playVideo');
@@ -1153,7 +1205,7 @@ $('#af').addEventListener('submit', e => {
 });
 
 /* ---------- Respaldo ---------- */
-const toCode = () => 'REELFLIX1:' + btoa(unescape(encodeURIComponent(JSON.stringify({v:2, k:TMDB_KEY || undefined, yk:YT_KEY || undefined,
+const toCode = () => 'REELFLIX1:' + btoa(unescape(encodeURIComponent(JSON.stringify({v:3, k:TMDB_KEY || undefined, yk:YT_KEY || undefined, w:Wallet.export(),
   list:list.map(({id, t, url, tmdb, poster, backdrop, ep, epTitle, time, dur, seen}) => ({id, t, url, tmdb, poster, backdrop, ep, epTitle, time, dur, seen}))}))));
 $('#bkCopy').addEventListener('click', async () => {
   const code = toCode();
@@ -1182,11 +1234,17 @@ $('#bkLoad').addEventListener('click', () => {
     }
     save(); renderLists(); $('#bkBox').hidden = true;
     $('#msg').textContent = n ? `Listo: se recuperaron ${n} series.` : 'Esas series ya estaban en tu lista.';
+    if (!Array.isArray(parsed) && parsed.w) Wallet.import(parsed.w);
     if (!Array.isArray(parsed) && parsed.yk && /^AIza/.test(parsed.yk)) { YT_KEY = parsed.yk; try { localStorage.setItem(YKEY, parsed.yk); } catch {} }
     if (newKey) setTimeout(() => saveKey(newKey), 1200);
   } catch { $('#msg').textContent = 'Ese respaldo no es válido. Copia el texto completo, empezando por REELFLIX1:'; }
   $('#msg').scrollIntoView({block:'center'});
 });
+
+/* ---------- Monedas en Mi lista ---------- */
+const drawWallet = () => { const b = $('#walletBox'); if (b) b.innerHTML = Wallet.cardHTML(); };
+document.addEventListener('wallet', drawWallet);
+drawWallet();
 
 /* ---------- Arranque ---------- */
 buildRows();

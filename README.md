@@ -24,3 +24,12 @@ todos los teléfonos ven la versión nueva al abrir la app. No hay que reinstala
 El APK se firma con una clave de prueba que GitHub genera en cada compilación. Si cambias
 `android/` y sale un APK nuevo, Android pedirá desinstalar el anterior antes de instalarlo
 (se perdería "Mi lista"). Como el APK casi nunca cambia, no suele importar.
+
+## Monedas y series propias
+
+- `web/wallet.js` — billetera de **Monedas Reelflix** guardada en el teléfono (`reelflix-wallet`).
+  Reglas al inicio del archivo: capítulos 1–10 gratis, 20 monedas por capítulo desde el 11,
+  40 monedas de bienvenida. El pase también se gana viendo un anuncio (por ahora de prueba).
+- `web/propias.js` — series **propias o licenciadas** (videos .mp4). Son las únicas que se bloquean;
+  los minidramas de YouTube siempre son gratis, como exigen las reglas de YouTube.
+- Las monedas se guardan en el respaldo de *Mi lista*.
