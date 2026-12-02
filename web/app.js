@@ -15,7 +15,6 @@ const PLATFORMS = [
   {n:'Pluto TV', g:['#1d4fd6','#081640'], d:'Canales en vivo', url:'https://pluto.tv'},
   {n:'ViX', g:['#3a7bff','#0a2a7a'], d:'Novelas latinas', url:'https://vix.com'},
   {n:'RTVC Play', g:['#3d7bff','#0c2a6e'], d:'Series colombianas', url:'https://www.rtvcplay.co'},
-  {n:'YouTube', g:['#4da3ff','#0d3c94'], d:'Series completas', url:'https://www.youtube.com', s:q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q+' capitulos completos'), inApp:true},
   {n:'Plex', g:['#2f6fe0','#0a1d55'], d:'Series con anuncios', url:'https://watch.plex.tv'},
   {n:'Canela.TV', g:['#5b8cff','#16307a'], d:'En español', url:'https://www.canela.tv'},
 ];
@@ -147,7 +146,7 @@ function show(v){
   if (v === 'ver' && !playing) startPlayer(current);
   if (IN_APP) $('#extLink').textContent = '¿No carga? Ábrelo en el visor de REELFLIX ↗';
   if (sec === 'serie') loadSerie(+v.slice(6));
-  if (v === 'buscar') { $('#bTitle').textContent = 'Buscar'; if ($('#q').value.trim()) doSearch($('#q').value); else { $('#sRes').innerHTML = ''; $('#sExt').hidden = true; } setTimeout(() => $('#q').focus({preventScroll:true}), 50); }
+  if (v === 'buscar') { $('#bTitle').textContent = 'Buscar'; if ($('#q').value.trim()) doSearch($('#q').value); else { $('#sRes').innerHTML = ''; $('#sExt').hidden = true; $('#ytSearch').innerHTML = ''; } setTimeout(() => $('#q').focus({preventScroll:true}), 50); }
   if (v.startsWith('genero-')) loadGenre(+v.slice(7));
 }
 function go(v){ if (location.hash.slice(1) === v) show(v); else location.hash = v; }
@@ -238,6 +237,7 @@ async function doSearch(q){
   const seq = ++searchSeq;
   $('#bTitle').textContent = 'Buscar';
   platformChips(q);
+  ytSearchBlock(q);
   $('#sRes').innerHTML = `<div class="pgrid">${skeleton(6)}</div>`;
   try {
     const r = await tmdb('/search/tv', {query:q, include_adult:'false'});
@@ -262,6 +262,7 @@ async function loadGenre(i, more){
   if (!more) { genreIdx = i; genrePage = 1; $('#sRes').innerHTML = `<div class="pgrid">${skeleton(12)}</div>`; }
   $('#bTitle').textContent = c.t;
   $('#sExt').hidden = true;
+  $('#ytSearch').innerHTML = '';
   try {
     const r = await discover(c.p, genrePage);
     if (genreIdx !== i) return;
@@ -380,12 +381,13 @@ async function loadSerie(id){
   renderSerieCta(d);
   renderYt(d);
 
-  const yt = `<a class="btn b sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(d.name + ' capitulos completos')}" target="_blank" rel="noopener">Buscar capítulos en YouTube ↗</a>`;
+  const yt = `<button class="btn b sm" id="dYtJump" type="button">▶ Ver capítulos de YouTube aquí</button>`;
   $('#dProv').innerHTML =
     (free.length ? provHTML(free, d.name, wp.link, true)
       : `<p class="lead" style="margin-bottom:10px">Según JustWatch, ahora no está gratis en Colombia en ninguna plataforma. Puede que la encuentres en YouTube.</p>`)
     + (sub.length ? `<h3 style="font-size:15px;margin:18px 0 8px;color:var(--mute)">Con suscripción</h3>${provHTML(sub, d.name, wp.link, false)}` : '')
     + `<div class="acts" style="margin-top:14px">${yt}</div>`;
+  $('#dYtJump').onclick = () => { $('#dYtWrap').scrollIntoView({behavior:'smooth', block:'start'}); renderYt(d, {search:!!YT_KEY}); };
 
   $('#dSeasonsWrap').hidden = !seasons.length;
   $('#dSeasons').innerHTML = seasons.map((s, i) => `<button data-season="${s.season_number}" aria-current="${i === 0}">${esc(s.name || 'Temporada ' + s.season_number)}</button>`).join('');
@@ -404,18 +406,19 @@ $('#dSeasons').addEventListener('click', e => {
   for (const x of $('#dSeasons').children) x.setAttribute('aria-current', x === b);
   loadSeason(serieData.id, +b.dataset.season, serieSeq);
 });
+let curSeason = 1;
 async function loadSeason(id, n, seq){
+  curSeason = n;
   $('#dEps').innerHTML = '<div class="empty">Cargando capítulos…</div>';
   try {
     const s = await tmdb(`/tv/${id}/season/${n}`);
     if (seq !== serieSeq) return;
-    const name = serieData ? serieData.name : '';
     $('#dEps').innerHTML = (s.episodes || []).map(ep => `<div class="epi">
       <div class="st" style="${ep.still_path ? `background-image:url(&quot;${esc(img('w300', ep.still_path))}&quot;)` : ''}"></div>
       <div><b>${ep.episode_number}. ${esc(ep.name || 'Capítulo ' + ep.episode_number)}</b>
         <small>${ep.runtime ? ep.runtime + ' min' : ''}${ep.air_date ? (ep.runtime ? ' · ' : '') + esc(ep.air_date) : ''}</small>
         ${ep.overview ? `<p>${esc(ep.overview)}</p>` : ''}
-        <a class="ytlink" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + ' capitulo ' + ep.episode_number)}" target="_blank" rel="noopener">Buscar en YouTube ↗</a>
+        <div class="acts"><button class="btn p sm" type="button" data-epplay="${+ep.episode_number}">▶ Ver aquí</button><small class="epst"></small></div>
       </div></div>`).join('') || '<div class="empty">Sin capítulos registrados.</div>';
   } catch { if (seq === serieSeq) $('#dEps').innerHTML = '<div class="empty">No se pudieron cargar los capítulos.</div>'; }
 }
@@ -514,24 +517,27 @@ function ytKeyCard(bad){
   return `<div class="keybox" style="margin:0">
     <h2>${bad ? 'La clave de YouTube no funciona' : 'Activa los capítulos automáticos'}</h2>
     <p>${bad ? 'Revisa que esté bien copiada (empieza por AIza) y que la “YouTube Data API v3” esté habilitada en tu proyecto de Google.' : 'Pega una sola vez tu clave de YouTube y REELFLIX buscará los capítulos de cada serie para verlos aquí. Se guarda solo en este teléfono.'}</p>
-    <form class="link" id="ytKeyForm">
-      <input id="ytKeyIn" placeholder="Clave de YouTube (empieza por AIza…)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Clave de YouTube">
+    <form class="link ykform">
+      <input class="ykin" placeholder="Clave de YouTube (empieza por AIza…)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Clave de YouTube">
       <button class="btn p" type="submit">Activar</button>
     </form>
-    <p class="msg" id="ytKeyMsg" role="status"></p></div>`;
+    <p class="msg ykmsg" role="status"></p></div>`;
+}
+function bindYtKey(box, after){
+  box.querySelector('.ykform').onsubmit = e => {
+    e.preventDefault();
+    const v = box.querySelector('.ykin').value.trim();
+    if (!/^AIza[0-9A-Za-z_-]{30,}$/.test(v)) { box.querySelector('.ykmsg').textContent = 'Esa clave no tiene el formato correcto: empieza por AIza y no lleva espacios.'; return; }
+    YT_KEY = v; try { localStorage.setItem(YKEY, v); } catch {}
+    after();
+  };
 }
 let ytState = null; // {d, pls, sel, items}
 async function renderYt(d, opts = {}){
   const box = $('#ytBox'), seq = serieSeq;
   if (!YT_KEY || opts.bad) {
     box.innerHTML = ytKeyCard(opts.bad);
-    $('#ytKeyForm').onsubmit = e => {
-      e.preventDefault();
-      const v = $('#ytKeyIn').value.trim();
-      if (!/^AIza[0-9A-Za-z_-]{30,}$/.test(v)) { $('#ytKeyMsg').textContent = 'Esa clave no tiene el formato correcto: empieza por AIza y no lleva espacios.'; return; }
-      YT_KEY = v; try { localStorage.setItem(YKEY, v); } catch {}
-      renderYt(d, {search:true});
-    };
+    bindYtKey(box, () => renderYt(d, {search:true}));
     return;
   }
   let pls = ytCacheGet('s2-' + d.id);
@@ -549,8 +555,8 @@ async function renderYt(d, opts = {}){
   }
   if (!pls.length) {
     box.innerHTML = `<div class="empty">No encontré una lista con los capítulos de “${esc(d.name)}” en YouTube.</div>
-      <div class="acts"><a class="btn b sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(d.name + ' capitulo 1')}" target="_blank" rel="noopener">Buscar a mano en YouTube ↗</a>
-      <button class="btn b sm" id="ytAgain" type="button">Buscar de nuevo</button></div>`;
+      <p class="small">Prueba el botón “▶ Ver aquí” de cada capítulo, más abajo: busca los capítulos uno por uno.</p>
+      <div class="acts"><button class="btn b sm" id="ytAgain" type="button">Buscar de nuevo</button></div>`;
     $('#ytAgain').onclick = () => { try { localStorage.removeItem(YTC + 's2-' + d.id); } catch {} renderYt(d, {search:true}); };
     return;
   }
@@ -601,6 +607,13 @@ function playYtEp(i){
   save();
   play(it.id);
 }
+const ytBadKey = e => { const r = e && e.reason; return r === 'keyInvalid' || r === 'badRequest' || r === 'API_KEY_INVALID' || r === 'accessNotConfigured'; };
+function ytErrMsg(e){
+  const r = e && e.reason;
+  if (ytBadKey(e)) return 'La clave de YouTube no funciona. Cámbiala en Mi lista → Cambiar clave de YouTube.';
+  return /quota|rateLimit|dailyLimit/i.test(r || '') ? 'Se acabaron las búsquedas gratuitas de YouTube por hoy. Vuelve mañana.'
+    : r === 'network' ? 'No hay conexión con YouTube. Revisa tu internet.' : 'YouTube no respondió bien. Inténtalo de nuevo en un momento.';
+}
 function ytError(d, e){
   const r = e && e.reason;
   if (r === 'keyInvalid' || r === 'badRequest' || r === 'API_KEY_INVALID' || r === 'accessNotConfigured' || r === 'forbidden' && e.status === 403 && !/quota/i.test(r)) { renderYt(d, {bad:true}); return; }
@@ -617,6 +630,114 @@ $('#ytKeyChange').addEventListener('click', () => {
   $('#msg').scrollIntoView({block:'center'});
 });
 
+/* ---------- Ver un capítulo concreto ---------- */
+const BAD_LANG = /portugues|dublado|ingles|english|turkish|turco|korean|coreano|subtitulad|sub espanol|subs\b/;
+const epRe = n => new RegExp('\\b(capitulo|cap|episodio|ep|parte)\\s*0*' + n + '\\b');
+function epMatch(title, season, n){
+  const t = norm(title);
+  if (!epRe(n).test(t)) return false;
+  const tm = t.match(/temporada\s*(\d+)/);
+  return season > 1 ? !!(tm && +tm[1] === season) : !(tm && +tm[1] > 1);
+}
+async function findEpisode(d, season, n){
+  const ck = `ep-${d.id}-${season}-${n}`;
+  const c = ytCacheGet(ck); if (c) return c.none ? null : c;
+  // 1) En la lista de capítulos ya encontrada (no gasta búsquedas)
+  const pls = ytCacheGet('s2-' + d.id) || [];
+  for (const pl of pls) {
+    const items = (ytState && ytState.d && ytState.d.id === d.id && ytState.sel === pl.id && ytState.items) || ytCacheGet('pl-' + pl.id);
+    const hit = items && items.find(x => epMatch(x.title, season, n));
+    if (hit) { const res = {kind:'pl', pl:pl.id, pos:hit.pos, title:hit.title}; ytCacheSet(ck, res); return res; }
+  }
+  // 2) Búsqueda del capítulo en YouTube
+  const q = d.name + (season > 1 ? ` temporada ${season}` : '') + ` capitulo ${n}`;
+  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', q, maxResults:8, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
+  const words = norm(d.name).split(' ').filter(w => w && !STOP.has(w));
+  const cands = (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || ''})).filter(v => v.id).map(v => {
+    const t = norm(v.title); let sc = 0;
+    if (words.length && words.every(w => t.includes(w))) sc += 10;
+    if (epMatch(v.title, season, n)) sc += 10;
+    if (/trailer|resumen|reaccion|avance|promo|escena|momentos|shorts/.test(t)) sc -= 15;
+    if (BAD_LANG.test(t)) sc -= 30;
+    return {...v, score:sc};
+  }).filter(v => v.score >= 20).sort((a, b) => b.score - a.score);
+  let res = null;
+  if (cands.length) {
+    const v = await ytApi('videos', {part:'snippet', id:cands.slice(0, 5).map(x => x.id).join(',')});
+    const audio = Object.fromEntries((v.items || []).map(x => [x.id, (x.snippet && x.snippet.defaultAudioLanguage) || '']));
+    const best = cands.slice(0, 5).find(x => !audio[x.id] || /^es/i.test(audio[x.id]));
+    if (best) res = {kind:'video', id:best.id, title:best.title};
+  }
+  ytCacheSet(ck, res || {none:true});
+  return res;
+}
+$('#dEps').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-epplay]'); if (!btn || !serieData) return;
+  const d = serieData, n = +btn.dataset.epplay, season = curSeason;
+  const st = btn.parentElement.querySelector('.epst');
+  if (!YT_KEY) {
+    renderYt(d);
+    $('#dYtWrap').scrollIntoView({behavior:'smooth', block:'start'});
+    $('#dMsg').textContent = 'Primero pega tu clave de YouTube aquí arriba; luego toca otra vez “▶ Ver aquí”.';
+    return;
+  }
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Buscando…'; st.textContent = '';
+  try {
+    const m = await findEpisode(d, season, n);
+    if (!m) { st.textContent = ' No encontré este capítulo en español en YouTube.'; return; }
+    let it = byTmdb(d.id);
+    if (!it) { toggleList(d); it = byTmdb(d.id); }
+    const label = (season > 1 ? `Temporada ${season} · ` : '') + `Capítulo ${n}`;
+    if (m.kind === 'pl') {
+      const url = 'https://www.youtube.com/playlist?list=' + m.pl;
+      if (it.url !== url || it.ep !== m.pos) { it.url = url; it.ep = m.pos; it.time = 0; it.dur = 0; }
+      it.epTitle = m.title;
+    } else {
+      const url = 'https://www.youtube.com/watch?v=' + m.id;
+      if (it.url !== url) { it.url = url; it.ep = undefined; it.time = 0; it.dur = 0; }
+      it.epTitle = label + ' · ' + m.title;
+    }
+    save(); play(it.id);
+  } catch (err) {
+    st.textContent = ' ' + ytErrMsg(err);
+  } finally { btn.disabled = false; btn.textContent = old; }
+});
+
+/* ---------- Videos de YouTube en el buscador ---------- */
+function ytSearchBlock(q){
+  const box = $('#ytSearch');
+  box.innerHTML = `<h2>Videos en YouTube</h2>
+    <button class="btn w sm" type="button" id="ytSBtn">▶ Buscar “${esc(q)}” en YouTube aquí</button><div id="ytSRes"></div>`;
+  $('#ytSBtn').onclick = () => ytSearch(q);
+}
+async function ytSearch(q){
+  const out = $('#ytSRes');
+  if (!YT_KEY) { out.innerHTML = ytKeyCard(false); bindYtKey(out, () => ytSearch(q)); return; }
+  out.innerHTML = '<div class="empty">Buscando en YouTube…</div>';
+  try {
+    const r = await ytApi('search', {part:'snippet', type:'video,playlist', q, maxResults:12, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
+    const items = (r.items || []).map(i => ({vid:i.id && i.id.videoId, pl:i.id && i.id.playlistId, title:(i.snippet && i.snippet.title) || '', ch:(i.snippet && i.snippet.channelTitle) || '',
+      thumb:(i.snippet && i.snippet.thumbnails && (i.snippet.thumbnails.medium || i.snippet.thumbnails.default || {}).url) || ''}))
+      .filter(x => (x.vid || x.pl) && !BAD_LANG.test(norm(x.title)));
+    out.innerHTML = items.length ? `<div class="yteps">${items.map(x => `<button class="ytep" type="button" data-yurl="${esc(x.vid ? 'https://www.youtube.com/watch?v=' + x.vid : 'https://www.youtube.com/playlist?list=' + x.pl)}" data-ytitle="${esc(x.title)}">
+        <div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
+        <span><b>${x.pl ? 'Lista' : 'Video'}</b> ${esc(x.title)}<br><small>${esc(x.ch)}</small></span></button>`).join('')}</div>`
+      : '<div class="empty">No encontré videos en español con ese nombre.</div>';
+  } catch (e) {
+    if (ytBadKey(e)) { out.innerHTML = ytKeyCard(true); bindYtKey(out, () => ytSearch(q)); }
+    else out.innerHTML = `<div class="empty">${ytErrMsg(e)}</div>`;
+  }
+}
+$('#ytSearch').addEventListener('click', e => {
+  const b = e.target.closest('[data-yurl]'); if (!b) return;
+  playTemp(b.dataset.ytitle, b.dataset.yurl);
+});
+function playTemp(t, url){
+  if (playing) stopPlayer();
+  current = {id:'tmp', t, url};
+  if (location.hash === '#ver') show('ver'); else location.hash = 'ver';
+}
+
 /* ---------- Enlaces que se pueden ver dentro ---------- */
 function embed(raw){
   let u; try { u = new URL(String(raw).trim()); } catch { return null; }
@@ -630,6 +751,10 @@ function embed(raw){
     const src = id ? `https://www.youtube-nocookie.com/embed/${id}${lst ? '?list=' + encodeURIComponent(lst) : ''}`
                    : `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(lst)}`;
     return {kind:'YouTube', id, list:lst, src};
+  }
+  if (h.endsWith('facebook.com') || h === 'fb.watch') {
+    if (h === 'fb.watch' || /\/videos?\/|\/watch|\/reel\/|\/share\/(v|r)\//.test(u.pathname))
+      return {kind:'Facebook', src:'https://www.facebook.com/plugins/video.php?show_text=false&autoplay=true&allowfullscreen=true&href=' + encodeURIComponent(u.toString())};
   }
   if (h === 'archive.org') {
     const m = u.pathname.match(/^\/(?:details|embed)\/([^/?#]+)/);
@@ -687,7 +812,9 @@ function startPlayer(it){
   $('#nowTitle').textContent = it.t;
   $('#nowEp').textContent = epText(it);
   $('#extLink').href = it.url;
+  $('#extLink').hidden = e.kind === 'YouTube' || e.kind === 'Facebook';
   it.seen = Date.now(); save();
+  if (e.kind === 'Facebook') { plainFrame(e.src + '&width=' + Math.max(320, Math.round($('#playerBox').clientWidth || 640))); return; }
   if (e.kind !== 'YouTube') { plainFrame(e.src); return; }
   loadYT().then(() => {
     if (current !== it || !playing) return;
@@ -700,7 +827,7 @@ function startPlayer(it){
           if ([100, 101, 150].includes(ev.data) && e.list) {
             $('#nowEp').textContent = 'Este capítulo no se puede ver aquí (su dueño lo bloqueó). Pasando al siguiente…';
             setTimeout(() => { try { yt.nextVideo(); } catch {} }, 2500);
-          } else $('#nowEp').textContent = 'Este video no se puede ver aquí. Usa el enlace de abajo para abrirlo.';
+          } else $('#nowEp').textContent = 'Su dueño no permite ver este video fuera de YouTube. Prueba con otro capítulo.';
         }}};
     if (e.list) { vars.listType = 'playlist'; vars.list = e.list; vars.index = it.ep || 0; if (e.id && it.ep == null) opts.videoId = e.id; }
     else opts.videoId = e.id;
