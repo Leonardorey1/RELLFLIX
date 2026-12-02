@@ -1,0 +1,72 @@
+name: Publicar web y APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  apk:
+    # El APK solo se recompila si cambia algo dentro de android/ (o si lo pides a mano).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: cambios
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || \
+             ! git rev-parse HEAD~1 >/dev/null 2>&1 || \
+             git diff --name-only HEAD~1 HEAD | grep -qE '^(android/|\.github/)'; then
+            echo "compilar=si" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.cambios.outputs.compilar == 'si'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - if: steps.cambios.outputs.compilar == 'si'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - if: steps.cambios.outputs.compilar == 'si'
+        name: Compilar APK
+        working-directory: android
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          REPO="${{ github.event.repository.name }}"
+          if [ "$REPO" = "$OWNER.github.io" ]; then URL="https://$OWNER.github.io/"; else URL="https://$OWNER.github.io/$REPO/"; fi
+          echo "La app abrirá: $URL"
+          gradle assembleDebug -PappUrl="$URL" --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Reelflix.apk
+      - if: steps.cambios.outputs.compilar == 'si'
+        name: Publicar APK en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete app --yes --cleanup-tag 2>/dev/null || true
+          gh release create app Reelflix.apk --title "REELFLIX (APK)" \
+            --notes "Descarga Reelflix.apk en tu Android e instálalo. La app se actualiza sola cuando cambias la web; este APK solo se regenera si cambia la carpeta android/."

@@ -1,0 +1,22 @@
+plugins { id "com.android.application" }
+
+// Dirección de la web que abre la app. El flujo de GitHub la pasa con -PappUrl=...
+def appUrl = project.findProperty("appUrl") ?: "https://example.github.io/reelflix/"
+
+android {
+    namespace "com.reelflix.app"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.reelflix.app"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "String", "APP_URL", "\"${appUrl}\""
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

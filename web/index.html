@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d14">
+<title>REELFLIX — Miniseries gratis</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120d14;--panel:#1d1621;--line:#2f2535;--ink:#f6eef2;--mute:#b3a5ae;--red:#ff4d5e;--gold:#ffc24b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+a{color:inherit}
+header{display:flex;align-items:center;gap:12px;padding:18px max(4vw,16px);position:sticky;top:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);z-index:5;border-bottom:1px solid var(--line)}
+.logo{font:24px/1 "Archivo Black",Impact,sans-serif;letter-spacing:.5px}
+.logo span{color:var(--red)}
+nav{margin-left:auto;display:flex;gap:6px}
+nav button{background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:10px 16px;font:600 14px Inter,sans-serif;cursor:pointer;min-height:44px}
+nav button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{max-width:1180px;margin:0 auto;padding:24px max(4vw,16px) 80px}
+h1{font:clamp(30px,5vw,48px)/1.05 "Archivo Black",Impact,sans-serif;margin:8px 0 10px;text-wrap:balance}
+h2{font:22px/1.2 "Archivo Black",Impact,sans-serif;margin:36px 0 14px}
+.lead{color:var(--mute);max-width:62ch;margin:0 0 20px}
+.search{display:flex;gap:8px;flex-wrap:wrap}
+input,select{font:16px Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;width:100%}
+.search input{flex:1 1 260px;width:auto}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{background:var(--red);color:#fff;border:0;border-radius:12px;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer;min-height:48px;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn.ghost{background:var(--panel);border:1px solid var(--line);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chips a{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:10px 14px;text-decoration:none;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+.chips a:hover{border-color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.art{height:110px;display:grid;place-items:center;font:28px/1 "Archivo Black",Impact,sans-serif;color:#fff;letter-spacing:.5px}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.body b{font-size:17px}
+.body p{margin:0;color:var(--mute);font-size:14px}
+.tag{font-size:13px;color:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
+.row .btn{padding:10px 14px;min-height:44px;font-size:14px}
+.player{background:#000;border-radius:18px;overflow:hidden;aspect-ratio:16/9;margin-bottom:12px}
+.player iframe{width:100%;height:100%;border:0;display:block}
+.now{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.msg{font-size:14px;color:var(--gold);min-height:1.5em;margin:8px 0 0}
+.empty{border:1px dashed var(--line);border-radius:18px;padding:28px;color:var(--mute);text-align:center}
+.note{font-size:13px;color:var(--mute);margin-top:30px;max-width:70ch}
+[hidden]{display:none!important}
+@media(max-width:640px){form.add{grid-template-columns:1fr}header{flex-wrap:wrap}nav{margin-left:0;width:100%}nav button{flex:1}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">REEL<span>FLIX</span></div>
+  <nav>
+    <button data-v="inicio" aria-current="true">Inicio</button>
+    <button data-v="lista">Mi lista</button>
+  </nav>
+</header>
+
+<main>
+  <section id="v-inicio">
+    <h1>Miniseries gratis, todas en un lugar</h1>
+    <p class="lead">Busca un título y te llevo directo a las plataformas gratuitas y legales que lo pueden tener.</p>
+    <form class="search" id="sf">
+      <input id="q" type="search" placeholder="Ej. Chernobyl, La casa de papel, novela turca…" autocomplete="off" aria-label="Buscar miniserie">
+      <button class="btn" type="submit">Buscar</button>
+    </form>
+    <div class="chips" id="results" hidden></div>
+
+    <h2>Plataformas gratuitas</h2>
+    <div class="grid" id="platforms"></div>
+
+    <h2>Ideas para empezar</h2>
+    <div class="chips" id="ideas"></div>
+
+    <p class="note">REELFLIX no aloja ningún video. Las plataformas se abren en su app o web oficial y se financian con anuncios. Lo que hay en cada una depende de tu país.</p>
+  </section>
+
+  <section id="v-lista" hidden>
+    <h1>Mi lista</h1>
+    <p class="lead">Pega un enlace de YouTube (video o lista de reproducción) o de Internet Archive y se reproduce aquí mismo. Otros enlaces se abren en su plataforma.</p>
+    <div id="nowWrap" hidden>
+      <div class="player"><iframe id="frame" title="Reproductor" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <div class="now"><b id="nowTitle"></b><button class="btn ghost" id="close" type="button">Cerrar reproductor</button></div>
+    </div>
+    <form class="add" id="af">
+      <input id="t" placeholder="Título (ej. Cuéntame cómo pasó)" required aria-label="Título">
+      <input id="u" placeholder="Enlace: youtube.com/playlist?list=… o archive.org/details/…" required aria-label="Enlace">
+      <button class="btn" type="submit">Agregar</button>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+    <div class="grid" id="mine"></div>
+  </section>
+</main>
+
+<script>
+{
+const PLATFORMS = [
+  {n:'Tubi', c:'#7b2cf5', d:'Uno de los catálogos gratis más grandes, con mucho contenido en español.', url:'https://tubitv.com', s:q=>'https://tubitv.com/search/'+encodeURIComponent(q)},
+  {n:'Pluto TV', c:'#1d1d1d', d:'Canales en vivo de series y novelas, y contenido a la carta.', url:'https://pluto.tv'},
+  {n:'ViX', c:'#ff5b00', d:'Telenovelas, series y miniseries latinas con plan gratuito.', url:'https://vix.com'},
+  {n:'Plex', c:'#e5a00d', d:'Películas y series gratis con anuncios.', url:'https://watch.plex.tv'},
+  {n:'Canela.TV', c:'#c2185b', d:'Streaming gratuito en español: series, novelas y cine.', url:'https://www.canela.tv'},
+  {n:'RTVE Play', c:'#d6001c', d:'Series y miniseries de la televisión pública española.', url:'https://www.rtve.es/play/'},
+  {n:'YouTube', c:'#ff0000', d:'Canales oficiales que suben series completas. Se reproduce dentro de REELFLIX.', url:'https://www.youtube.com', s:q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q+' serie completa'), inApp:true},
+  {n:'Internet Archive', c:'#2c4a6b', d:'Series clásicas de dominio público. Se reproduce dentro de REELFLIX.', url:'https://archive.org/details/movies', s:q=>'https://archive.org/search?query='+encodeURIComponent(q)+'&and[]=mediatype%3A%22movies%22', inApp:true},
+];
+const IDEAS = ['Miniserie española','Novela turca en español','Dorama completo','Serie documental','Miniserie histórica','Thriller policiaco'];
+const KEY = 'reelflix-lista';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* Navegación */
+function show(v){
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-current', b.dataset.v === v);
+  $('#v-inicio').hidden = v !== 'inicio';
+  $('#v-lista').hidden = v !== 'lista';
+}
+for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => { show(b.dataset.v); location.hash = b.dataset.v; });
+if (location.hash === '#lista') show('lista');
+
+/* Plataformas */
+$('#platforms').innerHTML = PLATFORMS.map(p => `
+  <a class="card" href="${p.url}" target="_blank" rel="noopener">
+    <div class="art" style="background:${p.c}">${esc(p.n)}</div>
+    <div class="body"><b>${esc(p.n)}</b><p>${esc(p.d)}</p>
+      <span class="tag">${p.inApp ? 'Se ve dentro de la app' : 'Abre la app oficial'}</span></div>
+  </a>`).join('');
+
+/* Búsqueda */
+function search(q){
+  q = q.trim(); if (!q) return;
+  const r = $('#results');
+  r.innerHTML = PLATFORMS.map(p => {
+    const href = p.s ? p.s(q) : p.url;
+    return `<a href="${esc(href)}" target="_blank" rel="noopener">${p.s ? 'Buscar en' : 'Abrir'} ${esc(p.n)} →</a>`;
+  }).join('');
+  r.hidden = false;
+}
+$('#sf').addEventListener('submit', e => { e.preventDefault(); search($('#q').value); });
+$('#ideas').innerHTML = IDEAS.map(i => `<a href="#" data-i="${esc(i)}">${esc(i)}</a>`).join('');
+$('#ideas').addEventListener('click', e => {
+  const a = e.target.closest('a[data-i]'); if (!a) return;
+  e.preventDefault(); $('#q').value = a.dataset.i; search(a.dataset.i); $('#q').scrollIntoView({behavior:'smooth', block:'center'});
+});
+
+/* Convertir enlace en reproductor */
+function embed(raw){
+  let u; try { u = new URL(raw.trim()); } catch { return null; }
+  const h = u.hostname.replace(/^www\.|^m\./, '');
+  const list = u.searchParams.get('list');
+  if (h === 'youtube.com' || h === 'youtu.be' || h === 'music.youtube.com') {
+    let id = h === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
+    const m = u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{6,})/); if (m) id = m[1];
+    if (list && !id) return {kind:'YouTube', src:`https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list)}`};
+    if (id && /^[\w-]{6,}$/.test(id)) return {kind:'YouTube', src:`https://www.youtube-nocookie.com/embed/${id}${list ? '?list='+encodeURIComponent(list) : ''}`};
+    return null;
+  }
+  if (h === 'archive.org') {
+    const m = u.pathname.match(/^\/(?:details|embed)\/([^/?#]+)/);
+    if (m) return {kind:'Internet Archive', src:`https://archive.org/embed/${encodeURIComponent(decodeURIComponent(m[1]))}?playlist=1`};
+  }
+  return null;
+}
+
+/* Mi lista */
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+function save(l){ try { localStorage.setItem(KEY, JSON.stringify(l)); } catch {} }
+let list = load();
+
+function render(){
+  const g = $('#mine');
+  if (!list.length) { g.innerHTML = '<div class="empty">Tu lista está vacía. Agrega tu primera miniserie con el formulario de arriba.</div>'; return; }
+  g.innerHTML = list.map((it, i) => {
+    const e = embed(it.url);
+    const host = (() => { try { return new URL(it.url).hostname.replace(/^www\./,''); } catch { return ''; } })();
+    return `<div class="card">
+      <div class="art" style="background:${e ? (e.kind === 'YouTube' ? '#ff0000' : '#2c4a6b') : '#3a2d40'}">${esc(e ? e.kind : host || 'Enlace')}</div>
+      <div class="body"><b>${esc(it.t)}</b><p>${esc(host)}</p>
+        <div class="row">
+          ${e ? `<button class="btn" data-play="${i}">▶ Ver aquí</button>` : `<a class="btn" href="${esc(it.url)}" target="_blank" rel="noopener">Abrir</a>`}
+          <button class="btn ghost" data-del="${i}" aria-label="Quitar ${esc(it.t)}">Quitar</button>
+        </div></div></div>`;
+  }).join('');
+}
+
+$('#mine').addEventListener('click', e => {
+  const p = e.target.closest('[data-play]'), d = e.target.closest('[data-del]');
+  if (p) {
+    const it = list[+p.dataset.play], em = embed(it.url);
+    $('#frame').src = em.src; $('#nowTitle').textContent = it.t; $('#nowWrap').hidden = false;
+    $('#nowWrap').scrollIntoView({behavior:'smooth'});
+  }
+  if (d) {
+    const removed = list.splice(+d.dataset.del, 1)[0]; save(list); render();
+    $('#msg').innerHTML = `Quitaste “${esc(removed.t)}”. <a href="#" id="undo">Deshacer</a>`;
+    $('#undo').onclick = ev => { ev.preventDefault(); list.splice(+d.dataset.del, 0, removed); save(list); render(); $('#msg').textContent = ''; };
+  }
+});
+$('#close').addEventListener('click', () => { $('#frame').src = 'about:blank'; $('#nowWrap').hidden = true; });
+
+$('#af').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = $('#t').value.trim(), url = $('#u').value.trim();
+  try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { $('#msg').textContent = 'Ese enlace no es válido. Debe empezar con https://'; return; }
+  list.unshift({t, url}); save(list); render();
+  $('#msg').textContent = embed(url) ? `“${t}” se agregó y se puede ver dentro de la app.` : `“${t}” se agregó. Se abrirá en su plataforma.`;
+  $('#af').reset();
+});
+render();
+
+/* Instalable sin conexión */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

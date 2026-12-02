@@ -1,0 +1,12 @@
+{
+  "name": "REELFLIX — Miniseries gratis",
+  "short_name": "REELFLIX",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#120d14",
+  "theme_color": "#120d14",
+  "lang": "es",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
