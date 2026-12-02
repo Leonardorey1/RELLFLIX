@@ -107,9 +107,27 @@ form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;g
 @media(min-width:721px){body{padding-bottom:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tile{transition:none}.reels g{animation:none!important}}
 @keyframes spin{to{transform:rotate(360deg)}}
+.watching>h1,.watching>.lead{display:none}
+/* Pantalla de inicio */
+#splash{position:fixed;inset:0;z-index:99;background:var(--bg);display:grid;place-items:center;transition:opacity .4s}
+#splash.out{opacity:0;pointer-events:none}
+#splash .logo{font-size:64px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55;transform:scale(.97)}}
+/* Progreso */
+.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}
+.prog i{display:block;height:100%;background:var(--sky)}
+.tile .ep{position:absolute;left:10px;top:8px;font-size:12px;font-weight:800;background:rgba(4,10,23,.75);padding:2px 8px;border-radius:4px}
+.player>div,.player iframe{width:100%;height:100%;border:0;display:block}
+.ytlink{color:var(--ice);font-size:14px;text-decoration:underline}
+.backup{margin-top:34px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px}
+.backup h2{font:800 18px/1.2 Inter,sans-serif;margin:0 0 6px}
+.backup p{color:var(--mute);font-size:14px;margin:0 0 12px}
+textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}
+@media(prefers-reduced-motion:reduce){#splash .logo{animation:none}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="logo">REEL<b>FLIX</b></div></div>
 
 <header class="top" id="top">
   <button class="logo" data-v="inicio" aria-label="REELFLIX, inicio">REEL<b>FLIX</b></button>
@@ -158,8 +176,13 @@ form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;g
     <div class="row res" id="results"></div>
   </div>
 
-  <div class="rowwrap" id="mineRow" hidden>
+  <div class="rowwrap" id="contRow" hidden>
     <h2>Continuar viendo</h2>
+    <div class="row" id="contTiles"></div>
+  </div>
+
+  <div class="rowwrap" id="mineRow" hidden>
+    <h2>Mi lista</h2>
     <div class="row" id="mineTiles"></div>
   </div>
 
@@ -180,8 +203,12 @@ form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;g
   <h1>Mi lista</h1>
   <p class="lead">Pega un enlace de YouTube (video o lista con todos los capítulos) o de Internet Archive y se reproduce aquí. Otros enlaces se abren en su plataforma.</p>
   <div id="nowWrap" hidden>
-    <div class="player"><iframe id="frame" title="Reproductor" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-    <div class="now"><b id="nowTitle"></b><button class="btn b" id="close" type="button">Cerrar</button></div>
+    <div class="player" id="playerBox"></div>
+    <div class="now">
+      <div><b id="nowTitle"></b><br><small id="nowEp" class="lead"></small></div>
+      <div class="acts"><a class="ytlink" id="extLink" target="_blank" rel="noopener">¿No carga? Ábrelo en su app ↗</a>
+      <button class="btn b" id="close" type="button">Cerrar</button></div>
+    </div>
   </div>
   <form class="add" id="af">
     <input id="t" placeholder="Título (ej. Cuéntame cómo pasó)" required aria-label="Título">
@@ -190,6 +217,19 @@ form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;g
   </form>
   <p class="msg" id="msg" role="status"></p>
   <div class="grid" id="mine"></div>
+
+  <div class="backup">
+    <h2>Respaldo de tu lista</h2>
+    <p>Tu lista se guarda solo en este teléfono. Copia el respaldo y guárdalo (por ejemplo, envíatelo por WhatsApp) para recuperarlo si cambias de celular o reinstalas la app.</p>
+    <div class="acts">
+      <button class="btn p" id="bkCopy" type="button">Copiar respaldo</button>
+      <button class="btn b" id="bkShow" type="button">Restaurar</button>
+    </div>
+    <div id="bkBox" hidden>
+      <textarea id="bkText" placeholder="Pega aquí tu respaldo" aria-label="Respaldo"></textarea>
+      <div class="acts"><button class="btn p" id="bkLoad" type="button">Restaurar lista</button></div>
+    </div>
+  </div>
 </section>
 
 <nav class="tabs" aria-label="Navegación">
@@ -204,6 +244,7 @@ const PLATFORMS = [
   {n:'Tubi', g:['#2a5cff','#0b1f66'], d:'Gran catálogo', url:'https://tubitv.com', s:q=>'https://tubitv.com/search/'+encodeURIComponent(q)},
   {n:'Pluto TV', g:['#1d4fd6','#081640'], d:'Canales en vivo', url:'https://pluto.tv'},
   {n:'ViX', g:['#3a7bff','#0a2a7a'], d:'Novelas latinas', url:'https://vix.com'},
+  {n:'RTVC Play', g:['#3d7bff','#0c2a6e'], d:'Series colombianas', url:'https://www.rtvcplay.co'},
   {n:'YouTube', g:['#4da3ff','#0d3c94'], d:'Series completas', url:'https://www.youtube.com', s:q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q+' serie completa'), inApp:true},
   {n:'Plex', g:['#2f6fe0','#0a1d55'], d:'Series con anuncios', url:'https://watch.plex.tv'},
   {n:'Canela.TV', g:['#5b8cff','#16307a'], d:'En español', url:'https://www.canela.tv'},
@@ -212,31 +253,45 @@ const PLATFORMS = [
 ];
 const GENRES = [
   ['Miniserie española','#1f6bff'],['Novela turca','#2b59c3'],['Dorama','#3f8cff'],['Thriller policiaco','#163f99'],
-  ['Documental','#2f7fd8'],['Miniserie histórica','#1d4fa8'],['Novela mexicana','#3569e0'],['Ciencia ficción','#0f3a8a']
+  ['Documental','#2f7fd8'],['Miniserie histórica','#1d4fa8'],['Novela colombiana','#3569e0'],['Ciencia ficción','#0f3a8a']
 ];
 const KEY = 'reelflix-lista';
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const grad = (a,b) => `linear-gradient(135deg,${a},${b})`;
 
-/* Navegación */
+/* ---------- Datos ---------- */
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} }
+let list = load();
+let uid = Date.now();
+for (const it of list) if (!it.id) it.id = String(uid++);
+save();
+const byId = id => list.find(i => i.id === id);
+
+/* ---------- Navegación con historial (el botón atrás vuelve a la vista anterior) ---------- */
+let current = null, playing = false;
 function show(v){
-  const view = v === 'lista' ? 'lista' : 'inicio';
-  for (const b of document.querySelectorAll('[data-v]')) if (b.hasAttribute('aria-current')) b.setAttribute('aria-current', b.dataset.v === v);
+  if (v === 'ver' && !current) v = 'lista';
+  const view = (v === 'lista' || v === 'ver') ? 'lista' : 'inicio';
+  const tab = v === 'ver' ? 'lista' : v;
+  for (const b of document.querySelectorAll('[aria-current]')) b.setAttribute('aria-current', b.dataset.v === tab);
   $('#v-inicio').hidden = view !== 'inicio';
   $('#v-lista').hidden = view !== 'lista';
-  if (v === 'buscar') { $('#buscar').scrollIntoView({block:'center'}); $('#q').focus(); }
+  $('#v-lista').classList.toggle('watching', v === 'ver');
+  if (v !== 'ver') stopPlayer();
+  else if (!playing) startPlayer(current);
+  render();
+  if (v === 'buscar') { $('#buscar').scrollIntoView({block:'center'}); $('#q').focus({preventScroll:true}); }
   else window.scrollTo(0, 0);
-  if (view === 'inicio') renderMineRow();
 }
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-v]'); if (!b) return;
-  show(b.dataset.v); try { history.replaceState(null, '', '#' + b.dataset.v); } catch {}
-});
-$('#goSearch').addEventListener('click', () => show('buscar'));
+function go(v){ if (location.hash.slice(1) === v) show(v); else location.hash = v; }
+addEventListener('hashchange', () => show(location.hash.slice(1) || 'inicio'));
+document.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); });
+$('#goSearch').addEventListener('click', () => go('buscar'));
 addEventListener('scroll', () => $('#top').classList.toggle('solid', scrollY > 40), {passive:true});
 
-/* Plataformas y géneros */
+/* ---------- Plataformas y géneros ---------- */
 $('#platforms').innerHTML = PLATFORMS.map(p => `
   <a class="tile" href="${p.url}" target="_blank" rel="noopener">
     <div class="bgc" style="background:${grad(p.g[0], p.g[1])}"></div>
@@ -253,7 +308,7 @@ $('#genres').addEventListener('click', e => {
   $('#q').value = t.dataset.g; search(t.dataset.g);
 });
 
-/* Búsqueda */
+/* ---------- Búsqueda ---------- */
 function search(q){
   q = q.trim(); if (!q) return;
   $('#resTitle').textContent = `Ver “${q}” en…`;
@@ -264,17 +319,19 @@ function search(q){
 }
 $('#sf').addEventListener('submit', e => { e.preventDefault(); search($('#q').value); });
 
-/* Convertir enlace en reproductor */
+/* ---------- Enlaces que se pueden ver dentro ---------- */
 function embed(raw){
-  let u; try { u = new URL(raw.trim()); } catch { return null; }
+  let u; try { u = new URL(String(raw).trim()); } catch { return null; }
   const h = u.hostname.replace(/^www\.|^m\./, '');
   const list = u.searchParams.get('list');
   if (h === 'youtube.com' || h === 'youtu.be' || h === 'music.youtube.com') {
     let id = h === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
     const m = u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{6,})/); if (m) id = m[1];
-    if (list && !id) return {kind:'YouTube', src:`https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list)}`};
-    if (id && /^[\w-]{6,}$/.test(id)) return {kind:'YouTube', src:`https://www.youtube-nocookie.com/embed/${id}${list ? '?list='+encodeURIComponent(list) : ''}`};
-    return null;
+    if (id && !/^[\w-]{6,}$/.test(id)) id = null;
+    if (!id && !list) return null;
+    const src = id ? `https://www.youtube-nocookie.com/embed/${id}${list ? '?list='+encodeURIComponent(list) : ''}`
+                   : `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list)}`;
+    return {kind:'YouTube', id, list, src};
   }
   if (h === 'archive.org') {
     const m = u.pathname.match(/^\/(?:details|embed)\/([^/?#]+)/);
@@ -283,62 +340,168 @@ function embed(raw){
   return null;
 }
 const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const fmt = t => { t = Math.floor(t || 0); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 
-/* Mi lista */
-function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
-function save(l){ try { localStorage.setItem(KEY, JSON.stringify(l)); } catch {} }
-let list = load();
+/* ---------- Reproductor con progreso ---------- */
+let yt = null, tick = null, ytReady = null;
+function loadYT(){
+  return ytReady ||= new Promise((res, rej) => {
+    if (window.YT && YT.Player) return res();
+    window.onYouTubeIframeAPIReady = res;
+    const sc = document.createElement('script');
+    sc.src = 'https://www.youtube.com/iframe_api';
+    sc.onerror = () => { ytReady = null; rej(); };
+    document.head.appendChild(sc);
+    setTimeout(() => rej(), 8000);
+  });
+}
+function epText(it){
+  const parts = [];
+  if (it.ep != null) parts.push('Capítulo ' + (it.ep + 1));
+  if (it.epTitle) parts.push(it.epTitle);
+  if (it.time > 5) parts.push('ibas en ' + fmt(it.time));
+  return parts.join(' · ');
+}
+function track(){
+  if (!current || !yt || !yt.getCurrentTime) return;
+  try {
+    const t = yt.getCurrentTime(), d = yt.getDuration();
+    if (t > 0) { current.time = t; current.dur = d; }
+    const idx = yt.getPlaylistIndex ? yt.getPlaylistIndex() : -1;
+    if (idx >= 0) current.ep = idx;
+    const vd = yt.getVideoData && yt.getVideoData();
+    if (vd && vd.title) current.epTitle = vd.title;
+    current.seen = Date.now();
+    save();
+    $('#nowEp').textContent = epText(current);
+  } catch {}
+}
+function plainFrame(src){
+  const f = document.createElement('iframe');
+  f.src = src; f.title = 'Reproductor';
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  $('#playerBox').replaceChildren(f);
+}
+function startPlayer(it){
+  const e = embed(it.url); if (!e) return;
+  playing = true;
+  $('#nowWrap').hidden = false;
+  $('#nowTitle').textContent = it.t;
+  $('#nowEp').textContent = epText(it);
+  $('#extLink').href = it.url;
+  it.seen = Date.now(); save();
+  if (e.kind !== 'YouTube') { plainFrame(e.src); return; }
+  loadYT().then(() => {
+    if (current !== it || !playing) return;
+    const div = document.createElement('div');
+    $('#playerBox').replaceChildren(div);
+    const vars = {autoplay:1, playsinline:1, rel:0, start:Math.floor(it.time > 5 ? it.time - 3 : 0)};
+    const opts = {host:'https://www.youtube-nocookie.com', playerVars:vars,
+      events:{onStateChange: ev => { if (ev.data === 0) { current.time = 0; save(); } track(); }}};
+    if (e.list) { vars.listType = 'playlist'; vars.list = e.list; vars.index = it.ep || 0; if (e.id && it.ep == null) opts.videoId = e.id; }
+    else opts.videoId = e.id;
+    yt = new YT.Player(div, opts);
+    clearInterval(tick); tick = setInterval(track, 5000);
+  }).catch(() => { if (current === it && playing) plainFrame(e.src + (e.src.includes('?') ? '&' : '?') + 'start=' + Math.floor(it.time || 0) + (e.list && it.ep ? '&index=' + it.ep : '')); });
+}
+function stopPlayer(){
+  if (!playing) return;
+  track();
+  clearInterval(tick); tick = null;
+  try { yt && yt.destroy(); } catch {}
+  yt = null; playing = false;
+  $('#playerBox').replaceChildren();
+  $('#nowWrap').hidden = true;
+}
+function play(id){
+  const it = byId(id); if (!it) return;
+  if (!embed(it.url)) { const a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; a.click(); it.seen = Date.now(); save(); render(); return; }
+  if (playing) stopPlayer();
+  current = it;
+  if (location.hash === '#ver') show('ver'); else location.hash = 'ver';
+}
+$('#close').addEventListener('click', () => { if (location.hash === '#ver' && history.length > 1) history.back(); else go('lista'); });
 
-function tileFor(it, i, extra){
+/* ---------- Mi lista ---------- */
+function tileFor(it){
   const e = embed(it.url);
   const c = e ? (e.kind === 'YouTube' ? ['#4da3ff','#0d3c94'] : ['#6fb6ff','#123a80']) : ['#2a4d8f','#0a1630'];
-  return `<button class="tile" data-play="${i}" ${extra || ''}>
+  const pct = it.dur ? Math.min(100, Math.round(100 * (it.time || 0) / it.dur)) : 0;
+  return `<button class="tile" data-play="${esc(it.id)}">
     <div class="bgc" style="background:${grad(c[0], c[1])}"></div>
+    ${it.ep != null ? `<span class="ep">Cap. ${it.ep + 1}</span>` : ''}
     <div class="nm">${esc(it.t)}</div>
-    <div class="ft"><span>${esc(e ? e.kind : hostOf(it.url))}</span><span>${e ? '▶ Ver' : 'Abrir ↗'}</span></div>
+    <div class="ft"><span>${esc(e ? e.kind : hostOf(it.url))}</span><span>${e ? (it.time > 5 ? '▶ Seguir' : '▶ Ver') : 'Abrir ↗'}</span></div>
+    ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ''}
   </button>`;
 }
-function play(i){
-  const it = list[i]; if (!it) return;
-  const e = embed(it.url);
-  if (!e) { const a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; a.click(); return; }
-  show('lista');
-  $('#frame').src = e.src; $('#nowTitle').textContent = it.t; $('#nowWrap').hidden = false;
-}
-function renderMineRow(){
-  $('#mineRow').hidden = !list.length;
-  $('#mineTiles').innerHTML = list.map((it, i) => tileFor(it, i)).join('');
-}
 function render(){
-  renderMineRow();
+  const cont = list.filter(i => i.seen).sort((a, b) => b.seen - a.seen);
+  $('#contRow').hidden = !cont.length;
+  $('#contTiles').innerHTML = cont.map(tileFor).join('');
+  $('#mineRow').hidden = !list.length;
+  $('#mineTiles').innerHTML = list.map(tileFor).join('');
   const g = $('#mine');
   if (!list.length) { g.innerHTML = '<div class="empty">Tu lista está vacía. Agrega tu primera miniserie con el formulario de arriba.</div>'; return; }
-  g.innerHTML = list.map((it, i) => `<div class="item">${tileFor(it, i)}
-    <div class="info"><b>${esc(it.t)}</b><small>${esc(hostOf(it.url))}</small>
-      <div class="acts"><button class="btn b" data-del="${i}" aria-label="Quitar ${esc(it.t)}">Quitar</button></div></div></div>`).join('');
+  g.innerHTML = list.map(it => `<div class="item">${tileFor(it)}
+    <div class="info"><b>${esc(it.t)}</b><small>${esc(epText(it) || hostOf(it.url))}</small>
+      <div class="acts"><button class="btn b" data-del="${esc(it.id)}" aria-label="Quitar ${esc(it.t)}">Quitar</button></div></div></div>`).join('');
 }
 document.addEventListener('click', e => {
   const p = e.target.closest('[data-play]');
-  if (p) { play(+p.dataset.play); return; }
+  if (p) { play(p.dataset.play); return; }
   const d = e.target.closest('[data-del]'); if (!d) return;
-  const idx = +d.dataset.del, removed = list.splice(idx, 1)[0]; save(list); render();
+  const idx = list.findIndex(i => i.id === d.dataset.del); if (idx < 0) return;
+  const removed = list.splice(idx, 1)[0]; save(); render();
   $('#msg').innerHTML = `Quitaste “${esc(removed.t)}”. <a href="#" id="undo">Deshacer</a>`;
-  $('#undo').onclick = ev => { ev.preventDefault(); list.splice(idx, 0, removed); save(list); render(); $('#msg').textContent = ''; };
+  $('#undo').onclick = ev => { ev.preventDefault(); list.splice(idx, 0, removed); save(); render(); $('#msg').textContent = ''; };
 });
-$('#close').addEventListener('click', () => { $('#frame').src = 'about:blank'; $('#nowWrap').hidden = true; });
 
 $('#af').addEventListener('submit', e => {
   e.preventDefault();
   const t = $('#t').value.trim(), url = $('#u').value.trim();
   try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { $('#msg').textContent = 'Ese enlace no es válido. Debe empezar con https://'; return; }
-  list.unshift({t, url}); save(list); render();
+  list.unshift({id:String(uid++), t, url}); save(); render();
   $('#msg').textContent = embed(url) ? `“${t}” se agregó y se puede ver aquí.` : `“${t}” se agregó. Se abrirá en su plataforma.`;
   $('#af').reset();
 });
 
-render();
-const start = location.hash.slice(1);
-if (start === 'lista' || start === 'buscar') show(start);
+/* ---------- Respaldo ---------- */
+const toCode = () => 'REELFLIX1:' + btoa(unescape(encodeURIComponent(JSON.stringify(list.map(({id, t, url, ep, epTitle, time, dur, seen}) => ({id, t, url, ep, epTitle, time, dur, seen}))))));
+$('#bkCopy').addEventListener('click', async () => {
+  const code = toCode();
+  try { await navigator.clipboard.writeText(code); $('#msg').textContent = 'Respaldo copiado. Pégalo en WhatsApp o en tus notas para guardarlo.'; }
+  catch {
+    $('#bkBox').hidden = false; $('#bkText').value = code; $('#bkText').select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    $('#msg').textContent = ok ? 'Respaldo copiado. Pégalo en WhatsApp o en tus notas para guardarlo.' : 'Mantén presionado el texto de abajo y elige Copiar.';
+  }
+  $('#msg').scrollIntoView({block:'center'});
+});
+$('#bkShow').addEventListener('click', () => { $('#bkBox').hidden = false; $('#bkText').value = ''; $('#bkText').focus(); });
+$('#bkLoad').addEventListener('click', () => {
+  try {
+    const raw = $('#bkText').value.trim().replace(/^REELFLIX1:/, '');
+    const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
+    if (!Array.isArray(data)) throw 0;
+    let n = 0;
+    for (const it of data) {
+      if (!it || typeof it.t !== 'string' || typeof it.url !== 'string' || list.some(x => x.url === it.url)) continue;
+      list.push({...it, id:String(uid++)}); n++;
+    }
+    save(); render(); $('#bkBox').hidden = true;
+    $('#msg').textContent = n ? `Listo: se recuperaron ${n} series.` : 'Esas series ya estaban en tu lista.';
+  } catch { $('#msg').textContent = 'Ese respaldo no es válido. Copia el texto completo, empezando por REELFLIX1:'; }
+  $('#msg').scrollIntoView({block:'center'});
+});
+
+/* ---------- Inicio ---------- */
+show(location.hash.slice(1) || 'inicio');
+setTimeout(() => { $('#splash').classList.add('out'); setTimeout(() => $('#splash').remove(), 450); }, 500);
+addEventListener('pagehide', track);
+document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
