@@ -850,7 +850,8 @@ async function loadSeriesEps(g){
 const OWN = (window.REELFLIX_PROPIAS || []).filter(g => g && g.key && Array.isArray(g.eps) && g.eps.length);
 function ownHTML(){
   if (!OWN.length) return '';
-  return `<h2>Series REELFLIX <small class="pwtag">Cap. 1–${Wallet.FREE_EPS} gratis · 🪙 ${Wallet.coins}</small></h2><div class="vgrid">${OWN.map((g, i) => {
+  return `<h2>Series REELFLIX <small class="pwtag">Cap. 1–${Wallet.FREE_EPS} gratis · 🪙 <span class="wcoins">${Wallet.coins}</span></small></h2>
+    <div class="wearn mini">${Wallet.dailyBtn('sm')}${Wallet.adBtn('sm')}</div><div class="vgrid">${OWN.map((g, i) => {
     const pr = miniProg[g.key];
     return `<button class="vtile own" type="button" data-own="${i}" style="${g.thumb ? `background-image:url(&quot;${esc(g.thumb)}&quot;)` : ''}">
       <i>${esc(pr ? `Sigue en el cap. ${pr.n}` : `${g.eps.length} capítulos`)}</i><span>${esc(g.name)}<br><small style="font-weight:400">${esc(g.ch || '')}</small></span></button>`;

@@ -29,7 +29,8 @@ El APK se firma con una clave de prueba que GitHub genera en cada compilación. 
 
 - `web/wallet.js` — billetera de **Monedas Reelflix** guardada en el teléfono (`reelflix-wallet`).
   Reglas al inicio del archivo: capítulos 1–10 gratis, 20 monedas por capítulo desde el 11,
-  40 monedas de bienvenida. El pase también se gana viendo un anuncio (por ahora de prueba).
+  40 monedas de bienvenida. Se ganan monedas con el premio diario (racha de 10 a 50) y con anuncios
+  (10 monedas, máximo 5 al día). El pase de un capítulo también se gana viendo un anuncio (por ahora de prueba).
 - `web/propias.js` — series **propias o licenciadas** (videos .mp4). Son las únicas que se bloquean;
   los minidramas de YouTube siempre son gratis, como exigen las reglas de YouTube.
 - Las monedas se guardan en el respaldo de *Mi lista*.
