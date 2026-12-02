@@ -124,7 +124,9 @@ function posterHTML(s, free){
     <span class="pt">${esc(s.name)}</span></button>`;
 }
 const skeleton = n => Array.from({length:n}, () => '<div class="poster sk" aria-hidden="true"></div>').join('');
-const clean = arr => (arr || []).filter(s => s && s.name && !(s.genre_ids || []).some(g => [10763, 10764, 10767].includes(g)));
+const clean = arr => (arr || []).filter(s => s && s.name && s.overview && !(s.genre_ids || []).some(g => [10763, 10764, 10767].includes(g)));
+const LANGS = {es:'Español', en:'Inglés', ko:'Coreano', tr:'Turco', pt:'Portugués', fr:'Francés', it:'Italiano', de:'Alemán', ja:'Japonés', zh:'Chino', hi:'Hindi', ar:'Árabe', ru:'Ruso', sv:'Sueco', da:'Danés', no:'Noruego', nl:'Neerlandés', pl:'Polaco', th:'Tailandés', fi:'Finlandés', he:'Hebreo', cn:'Cantonés', tl:'Tagalo', id:'Indonesio'};
+const langName = c => LANGS[c] || 'Otro idioma';
 
 /* ---------- Navegación con historial ---------- */
 let current = null, playing = false, view = '';
@@ -175,7 +177,7 @@ function setHero(i){
   $('#hMeta').innerHTML = [
     s.vote_average ? `<span class="rt">★ ${s.vote_average.toFixed(1)}</span>` : '',
     year(s.first_air_date) ? `<span>${esc(year(s.first_air_date))}</span>` : '',
-    s.original_language ? `<span class="chip">${esc(s.original_language.toUpperCase())}</span>` : ''
+    s.original_language ? `<span class="chip">${esc(langName(s.original_language))}</span>` : ''
   ].join('');
   $('#hText').textContent = s.overview || '';
   const inL = byTmdb(s.id);
@@ -307,11 +309,11 @@ function renderSerieCta(d){
 }
 function pickTrailer(d){
   const v = ((d.videos && d.videos.results) || []).filter(x => x.site === 'YouTube' && /Trailer|Teaser/.test(x.type));
-  const pick = v.find(x => x.iso_639_1 === 'es') || v[0];
+  const pick = v.find(x => x.iso_639_1 === 'es');
   return pick ? pick.key : null;
 }
 function playTrailer(key){
-  $('#trailerBox').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?autoplay=1&playsinline=1&rel=0" title="Tráiler" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  $('#trailerBox').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(key)}?autoplay=1&playsinline=1&rel=0&hl=es&cc_lang_pref=es" title="Tráiler" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   $('#dTrailer').hidden = false;
   $('#dTrailer').scrollIntoView({behavior:'smooth', block:'center'});
 }
@@ -328,7 +330,7 @@ async function loadSerie(id){
   $('#dUrl').value = '';
   let d;
   try {
-    d = await tmdb('/tv/' + id, {append_to_response:'videos,credits,recommendations,watch/providers', include_video_language:'es,en,null'});
+    d = await tmdb('/tv/' + id, {append_to_response:'videos,credits,recommendations,watch/providers', include_video_language:'es'});
   } catch (e) {
     if (seq !== serieSeq) return;
     apiFail(e);
@@ -338,7 +340,13 @@ async function loadSerie(id){
   }
   if (seq !== serieSeq) return;
   serieData = d;
-  if (!d.overview) { try { const en = await tmdb('/tv/' + id, {}, 'en-US'); if (seq === serieSeq) d.overview = en.overview; } catch {} }
+  const needName = d.original_language !== 'es' && d.name === d.original_name;
+  if (!d.overview || needName) {
+    try {
+      const es = await tmdb('/tv/' + id, {}, 'es-ES');
+      if (seq === serieSeq) { if (!d.overview) d.overview = es.overview; if (needName && es.name && es.name !== es.original_name) d.name = es.name; }
+    } catch {}
+  }
   if (d.backdrop_path) $('#dHead').style.backgroundImage = `url("${img(innerWidth > 900 ? 'w1280' : 'w780', d.backdrop_path)}")`;
   if (d.poster_path) { $('#dPoster').src = img('w342', d.poster_path); $('#dPoster').hidden = false; }
   $('#dTitle').textContent = d.name;
@@ -352,11 +360,12 @@ async function loadSerie(id){
   $('#dMeta').innerHTML = [
     d.vote_average ? `<span class="rt">★ ${d.vote_average.toFixed(1)}</span>` : '',
     year(d.first_air_date) ? `<span>${esc(year(d.first_air_date))}</span>` : '',
+    d.original_language ? `<span class="chip">${esc(langName(d.original_language))}</span>` : '',
     d.number_of_seasons ? `<span>${d.number_of_seasons} ${d.number_of_seasons === 1 ? 'temporada' : 'temporadas'}</span>` : '',
     d.number_of_episodes ? `<span>${d.number_of_episodes} capítulos</span>` : '',
     ...(d.genres || []).slice(0, 3).map(g => `<span class="chip">${esc(g.name)}</span>`)
   ].join('');
-  $('#dOverview').textContent = d.overview || 'Esta serie aún no tiene sinopsis.';
+  $('#dOverview').textContent = d.overview || 'Esta serie aún no tiene sinopsis en español.';
   renderSerieCta(d);
   renderYt(d);
 
@@ -441,7 +450,8 @@ function scorePl(p, d){
   let sc = 0;
   if (words.length && words.every(w => t.includes(w))) sc += 10;
   else if (words.some(w => w.length > 3 && t.includes(w))) sc += 3;
-  if (/capitulo|capitulos|completa|episodio|temporada|novela|serie/.test(t)) sc += 2;
+  if (/capitulo|capitulos|completa|episodio|temporada|novela|serie|espanol|latino/.test(t)) sc += 2;
+  if (/\b(episode|episodes|full|season|english|eng|sub|subbed|subtitles|dubbed|part)\b/.test(t)) sc -= 6;
   if (/trailer|resumen|reaccion|momentos|escena|shorts|cancion|soundtrack|ost|karaoke|parodia|cover|musica/.test(t)) sc -= 8;
   const n = d.number_of_episodes || 0;
   if (n && p.count) sc += Math.max(0, 5 - Math.abs(p.count - n) / Math.max(1, n) * 5);
@@ -637,6 +647,7 @@ function track(){
 }
 function plainFrame(src){
   const f = document.createElement('iframe');
+  if (/youtube-nocookie\.com/.test(src)) src += (src.includes('?') ? '&' : '?') + 'hl=es&cc_lang_pref=es';
   f.src = src; f.title = 'Reproductor';
   f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
   f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -655,7 +666,7 @@ function startPlayer(it){
     if (current !== it || !playing) return;
     const div = document.createElement('div');
     $('#playerBox').replaceChildren(div);
-    const vars = {autoplay:1, playsinline:1, rel:0, start:Math.floor(it.time > 5 ? it.time - 3 : 0)};
+    const vars = {autoplay:1, playsinline:1, rel:0, hl:'es', cc_lang_pref:'es', start:Math.floor(it.time > 5 ? it.time - 3 : 0)};
     const opts = {host:'https://www.youtube-nocookie.com', playerVars:vars,
       events:{onStateChange: ev => { if (ev.data === 0) { current.time = 0; save(); } track(); },
         onError: ev => {
