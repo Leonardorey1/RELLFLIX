@@ -130,13 +130,16 @@ const langName = c => LANGS[c] || 'Otro idioma';
 let current = null, playing = false, view = '';
 function show(v){
   if (v === 'ver' && !current) v = 'lista';
+  if (v === 'feed' && !miniShorts.length) v = 'mini';
   let sec = v, tab = v;
   if (v.startsWith('serie-')) { sec = 'serie'; tab = 'inicio'; }
   else if (v.startsWith('genero-')) { sec = 'buscar'; tab = 'buscar'; }
   else if (v === 'ver') { sec = 'lista'; tab = 'lista'; }
-  else if (!['inicio', 'buscar', 'lista'].includes(v)) { sec = tab = 'inicio'; }
+  else if (v === 'feed') { sec = 'mini'; tab = 'mini'; }
+  else if (!['inicio', 'buscar', 'lista', 'mini'].includes(v)) { sec = tab = 'inicio'; }
   for (const b of document.querySelectorAll('[aria-current]')) if (b.dataset.v) b.setAttribute('aria-current', b.dataset.v === tab);
-  for (const s of ['inicio', 'buscar', 'serie', 'lista']) $('#v-' + s).hidden = s !== sec;
+  for (const s of ['inicio', 'buscar', 'serie', 'lista', 'mini']) $('#v-' + s).hidden = s !== sec;
+  if (v === 'feed' && miniShorts.length) openFeed(); else closeFeed();
   $('#v-lista').classList.toggle('watching', v === 'ver');
   if (v !== 'ver') stopPlayer();
   if (sec !== 'serie') stopTrailer();
@@ -148,6 +151,7 @@ function show(v){
   if (sec === 'serie') loadSerie(+v.slice(6));
   if (v === 'buscar') { $('#bTitle').textContent = 'Buscar'; if ($('#q').value.trim()) doSearch($('#q').value); else { $('#sRes').innerHTML = ''; $('#sExt').hidden = true; $('#ytSearch').innerHTML = ''; } setTimeout(() => $('#q').focus({preventScroll:true}), 50); }
   if (v.startsWith('genero-')) loadGenre(+v.slice(7));
+  if (v === 'mini') loadMini();
 }
 function go(v){ if (location.hash.slice(1) === v) show(v); else location.hash = v; }
 addEventListener('hashchange', () => show(location.hash.slice(1) || 'inicio'));
@@ -736,6 +740,132 @@ function playTemp(t, url){
   if (playing) stopPlayer();
   current = {id:'tmp', t, url};
   if (location.hash === '#ver') show('ver'); else location.hash = 'ver';
+}
+
+/* ---------- Minidramas (formato vertical) ---------- */
+const MINI_SETS = [
+  {s:'minidrama en español', l:'minidrama completo en español'},
+  {s:'drama corto doblado al español capitulo', l:'drama corto completo doblado al español'},
+  {s:'reelshort en español', l:'dramabox en español completo'},
+];
+const SPANISH_HINT = /espanol|doblad|latino|castellano/;
+let miniSet = (() => { try { return +localStorage.getItem('reelflix-miniset') || 0; } catch { return 0; } })() % MINI_SETS.length;
+let miniShorts = [], miniLong = [], feedIdx = 0, miniLoading = false;
+async function miniSearch(q, duration){
+  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoDuration:duration, q, maxResults:25, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
+  return (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || '', ch:(i.snippet && i.snippet.channelTitle) || '',
+    thumb:(i.snippet && i.snippet.thumbnails && (i.snippet.thumbnails.high || i.snippet.thumbnails.medium || {}).url) || ''})).filter(x => x.id);
+}
+async function keepSpanish(arr){
+  arr = arr.filter((x, i) => arr.findIndex(y => y.id === x.id) === i && !BAD_LANG.test(norm(x.title)));
+  const audio = {};
+  for (let i = 0; i < arr.length; i += 50) {
+    const v = await ytApi('videos', {part:'snippet', id:arr.slice(i, i + 50).map(x => x.id).join(',')});
+    for (const x of v.items || []) audio[x.id] = (x.snippet && x.snippet.defaultAudioLanguage) || '';
+  }
+  return arr.filter(x => audio[x.id] ? /^es/i.test(audio[x.id]) : SPANISH_HINT.test(norm(x.title)));
+}
+async function loadMini(next){
+  const box = $('#miniBox');
+  if (!YT_KEY) { box.innerHTML = ytKeyCard(false); bindYtKey(box, () => loadMini()); return; }
+  if (next) { miniSet = (miniSet + 1) % MINI_SETS.length; try { localStorage.setItem('reelflix-miniset', miniSet); } catch {} }
+  const ck = 'mini-' + miniSet;
+  let data = null;
+  try { const o = JSON.parse(localStorage.getItem(YTC + ck)); if (o && Date.now() - o.at < 864e5) data = o.v; } catch {}
+  if (!data) {
+    if (miniLoading) return;
+    miniLoading = true;
+    box.innerHTML = '<div class="empty">Buscando minidramas en español…</div>';
+    try {
+      const set = MINI_SETS[miniSet];
+      const [sh, lg] = await Promise.all([miniSearch(set.s, 'short'), miniSearch(set.l, 'long')]);
+      data = {s:await keepSpanish(sh), l:await keepSpanish(lg)};
+      ytCacheSet(ck, data);
+    } catch (e) {
+      miniLoading = false;
+      if (ytBadKey(e)) { box.innerHTML = ytKeyCard(true); bindYtKey(box, () => loadMini()); }
+      else box.innerHTML = `<div class="empty">${ytErrMsg(e)}</div>`;
+      return;
+    }
+    miniLoading = false;
+  }
+  miniShorts = data.s; miniLong = data.l;
+  const tile = (x, i, attr) => `<button class="vtile" type="button" ${attr}="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"><span>${esc(x.title)}</span></button>`;
+  box.innerHTML =
+    (miniShorts.length ? `<h2>Capítulos cortos</h2><div class="vgrid">${miniShorts.map((x, i) => tile(x, i, 'data-feed')).join('')}</div>` : '')
+    + (miniLong.length ? `<h2>Minidramas completos</h2><div class="yteps">${miniLong.map((x, i) => `<button class="ytep" type="button" data-mlong="${i}">
+        <div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
+        <span>${esc(x.title)}<br><small>${esc(x.ch)}</small></span></button>`).join('')}</div>` : '')
+    + (!miniShorts.length && !miniLong.length ? '<div class="empty">No encontré minidramas en español esta vez.</div>' : '')
+    + `<div class="acts" style="margin-top:20px"><button class="btn b" type="button" id="miniNext">Ver otros minidramas</button></div>
+       <p class="small">Son videos publicados en YouTube por sus canales; REELFLIX los muestra con el reproductor oficial de YouTube y solo los que tienen audio en español. La lista se renueva cada día.</p>`;
+  $('#miniNext').onclick = () => loadMini(true);
+}
+$('#miniBox').addEventListener('click', e => {
+  const f = e.target.closest('[data-feed]');
+  if (f) { feedIdx = +f.dataset.feed; go('feed'); return; }
+  const l = e.target.closest('[data-mlong]');
+  if (l) { const x = miniLong[+l.dataset.mlong]; playTemp(x.title, 'https://www.youtube.com/watch?v=' + x.id); }
+});
+
+/* Visor vertical: desliza para cambiar de capítulo */
+let feedObs = null, feedActive = -1;
+function openFeed(){
+  const list = $('#feedList');
+  $('#feed').hidden = false;
+  document.body.style.overflow = 'hidden';
+  list.innerHTML = miniShorts.map((x, i) => `<div class="slide" data-i="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}">
+      <div class="tap"></div><div class="pz">▶</div>
+      <div class="cap">${esc(x.title)}<small>${esc(x.ch)} · ${i + 1} de ${miniShorts.length}</small></div></div>`).join('');
+  feedActive = -1;
+  feedObs && feedObs.disconnect();
+  feedObs = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting && en.intersectionRatio > .6) activate(+en.target.dataset.i); }, {root:list, threshold:[.6]});
+  for (const sl of list.children) feedObs.observe(sl);
+  requestAnimationFrame(() => { list.scrollTop = feedIdx * list.clientHeight; activate(feedIdx); });
+}
+function activate(i){
+  if (i === feedActive) return;
+  feedActive = i; feedIdx = i;
+  for (const sl of $('#feedList').children) {
+    const on = +sl.dataset.i === i;
+    const fr = sl.querySelector('iframe');
+    if (on && !fr) {
+      const x = miniShorts[i];
+      const f = document.createElement('iframe');
+      f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(x.id)}?autoplay=1&playsinline=1&rel=0&controls=0&modestbranding=1&enablejsapi=1&hl=es&cc_lang_pref=es&origin=${encodeURIComponent(location.origin)}`;
+      f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.title = x.title;
+      f.onload = () => { try { f.contentWindow.postMessage(JSON.stringify({event:'listening', id:i, channel:'widget'}), '*'); } catch {} };
+      sl.insertBefore(f, sl.firstChild);
+      sl.classList.remove('paused');
+    } else if (!on && fr) { fr.remove(); sl.classList.remove('paused'); }
+  }
+}
+function ytCmd(sl, func){ const f = sl && sl.querySelector('iframe'); if (f) try { f.contentWindow.postMessage(JSON.stringify({event:'command', func, args:[]}), '*'); } catch {} }
+$('#feedList').addEventListener('click', e => {
+  const sl = e.target.closest('.slide'); if (!sl || !e.target.closest('.tap')) return;
+  const paused = sl.classList.toggle('paused');
+  ytCmd(sl, paused ? 'pauseVideo' : 'playVideo');
+});
+function feedMove(d){ const list = $('#feedList'); const n = Math.max(0, Math.min(miniShorts.length - 1, feedActive + d)); list.scrollTo({top:n * list.clientHeight, behavior:'smooth'}); }
+$('#feedUp').onclick = () => feedMove(-1);
+$('#feedDown').onclick = () => feedMove(1);
+$('#feedClose').onclick = () => { if (location.hash === '#feed' && history.length > 1) history.back(); else go('mini'); };
+addEventListener('keydown', e => { if ($('#feed').hidden) return; if (e.key === 'ArrowDown') { e.preventDefault(); feedMove(1); } if (e.key === 'ArrowUp') { e.preventDefault(); feedMove(-1); } if (e.key === 'Escape') $('#feedClose').click(); });
+// Cuando termina un capítulo, pasa solo al siguiente
+addEventListener('message', e => {
+  let host = ''; try { host = new URL(e.origin).hostname; } catch {}
+  if (!/youtube(-nocookie)?\.com$/.test(host) || $('#feed').hidden) return;
+  let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+  const st = d && (d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' && d.info ? d.info.playerState : undefined);
+  if (st === 0) feedMove(1);
+});
+function closeFeed(){
+  if ($('#feed').hidden) return;
+  feedObs && feedObs.disconnect();
+  $('#feedList').innerHTML = '';
+  $('#feed').hidden = true;
+  document.body.style.overflow = '';
+  feedActive = -1;
 }
 
 /* ---------- Enlaces que se pueden ver dentro ---------- */

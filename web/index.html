@@ -125,6 +125,23 @@ input::placeholder{color:#6f86b3}
 .alt button{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alt button[aria-current=true]{border-color:var(--sky);color:var(--sky)}
 .small{font-size:13px;color:var(--mute);margin-top:12px}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(31%,150px),1fr));gap:8px}
+.vtile{aspect-ratio:9/16;border-radius:8px;overflow:hidden;position:relative;border:0;padding:0;cursor:pointer;background:var(--card) center/cover;color:#fff;text-align:left}
+.vtile span{position:absolute;inset:auto 0 0;padding:30px 8px 8px;font-size:12px;font-weight:700;line-height:1.25;background:linear-gradient(0deg,rgba(0,0,0,.9),transparent);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.vtile i{position:absolute;top:6px;left:6px;font-style:normal;font-size:11px;font-weight:800;background:var(--blue);padding:2px 6px;border-radius:4px}
+#feed{position:fixed;inset:0;z-index:60;background:#000}
+#feedList{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+#feedList::-webkit-scrollbar{display:none}
+.slide{height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;position:relative;display:grid;place-items:center;background:#000 center/contain no-repeat}
+.slide iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.slide .tap{position:absolute;inset:0;z-index:2}
+.slide .cap{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:40px 70px calc(22px + env(safe-area-inset-bottom)) 16px;background:linear-gradient(0deg,rgba(0,0,0,.85),transparent);pointer-events:none;font-weight:800;font-size:15px;line-height:1.3}
+.slide .cap small{display:block;font-weight:400;color:#c9d8f5;margin-top:4px}
+.slide .pz{position:absolute;z-index:3;width:76px;height:76px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;font-size:30px;pointer-events:none;opacity:0;transition:opacity .2s}
+.slide.paused .pz{opacity:1}
+#feedClose{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:62;width:48px;height:48px;border-radius:50%;border:0;background:rgba(4,10,23,.75);color:#fff;font-size:22px;cursor:pointer}
+.feednav{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:62;display:flex;flex-direction:column;gap:10px}
+.feednav button{width:48px;height:48px;border-radius:50%;border:0;background:rgba(4,10,23,.75);color:#fff;font-size:18px;cursor:pointer}
 .warn{background:#3a2a07;border:1px solid #7a5a12;color:#ffe3a3;border-radius:10px;padding:12px 14px;margin:12px var(--px);font-size:14px}
 
 /* Ficha de serie */
@@ -215,6 +232,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <nav class="links">
     <button data-v="inicio" aria-current="true">Inicio</button>
     <button data-v="buscar" aria-current="false">Buscar</button>
+    <button data-v="mini" aria-current="false">Minidramas</button>
     <button data-v="lista" aria-current="false">Mi lista</button>
   </nav>
   <button class="sbtn" data-v="buscar" aria-label="Buscar">
@@ -346,6 +364,18 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <p class="note">Datos e imágenes de TMDB. Disponibilidad en Colombia según JustWatch.</p>
 </section>
 
+<!-- MINIDRAMAS -->
+<section id="v-mini" class="page" hidden>
+  <h1>Minidramas</h1>
+  <p class="lead">Dramas cortos en formato vertical, hablados o doblados al español. Toca uno y desliza hacia arriba para pasar al siguiente capítulo.</p>
+  <div id="miniBox"></div>
+</section>
+<div id="feed" hidden>
+  <div id="feedList"></div>
+  <button id="feedClose" type="button" aria-label="Cerrar minidramas">✕</button>
+  <div class="feednav"><button type="button" id="feedUp" aria-label="Anterior">▲</button><button type="button" id="feedDown" aria-label="Siguiente">▼</button></div>
+</div>
+
 <!-- MI LISTA -->
 <section id="v-lista" class="page" hidden>
   <h1>Mi lista</h1>
@@ -380,15 +410,16 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
       <div class="acts"><button class="btn p sm" id="bkLoad" type="button">Restaurar lista</button></div>
     </div>
   </div>
-  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 8</p>
+  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 9</p>
 </section>
 
 <nav class="tabs" aria-label="Navegación">
   <button data-v="inicio" aria-current="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Inicio</button>
   <button data-v="buscar" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar</button>
+  <button data-v="mini" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 2h8a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1zm2 4.5 5 3.5-5 3.5z"/></svg>Minidramas</button>
   <button data-v="lista" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
 </nav>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
