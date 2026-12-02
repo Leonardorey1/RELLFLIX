@@ -1,6 +1,6 @@
 // Red primero: siempre intenta la versión más nueva; usa la copia guardada solo sin conexión.
 const C = 'reelflix-cache';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

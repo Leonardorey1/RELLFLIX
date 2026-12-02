@@ -8,79 +8,149 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://api.themoviedb.org">
+<link rel="preconnect" href="https://image.tmdb.org">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#040a17;--bg2:#0a1630;--card:#0f2147;--line:#1b3263;--ink:#eef4ff;--mute:#9fb3d9;--blue:#1f6bff;--sky:#4da3ff;--ice:#a8d4ff}
+:root{--bg:#040a17;--bg2:#0a1630;--card:#0f2147;--line:#1b3263;--ink:#eef4ff;--mute:#9fb3d9;--blue:#1f6bff;--sky:#4da3ff;--ice:#a8d4ff;--free:#3ddc97;--px:max(4vw,16px)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 a{color:inherit}
 button{font:inherit;color:inherit}
+img{display:block}
 :focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 [hidden]{display:none!important}
-
-/* Barra superior */
-.top{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;gap:22px;padding:calc(12px + env(safe-area-inset-top)) max(4vw,16px) 12px;
-  background:linear-gradient(180deg,rgba(4,10,23,.95),rgba(4,10,23,0));transition:background .25s}
-.top.solid{background:rgba(4,10,23,.97);box-shadow:0 1px 0 var(--line)}
 .logo{font:34px/1 "Bebas Neue",Impact,sans-serif;letter-spacing:1.5px;color:var(--sky);text-shadow:0 0 18px rgba(31,107,255,.55);cursor:pointer;background:none;border:0;padding:0}
 .logo b{color:var(--ink);font-weight:400}
+
+/* Barra superior */
+.top{position:fixed;inset:0 0 auto;z-index:20;display:flex;align-items:center;gap:22px;padding:calc(12px + env(safe-area-inset-top)) var(--px) 12px;
+  background:linear-gradient(180deg,rgba(4,10,23,.95),rgba(4,10,23,0));transition:background .25s}
+.top.solid{background:rgba(4,10,23,.97);box-shadow:0 1px 0 var(--line)}
 .links{display:flex;gap:18px}
 .links button{background:none;border:0;cursor:pointer;color:var(--mute);font-size:15px;padding:8px 0}
 .links button[aria-current=true]{color:var(--ink);font-weight:800}
 .top .sbtn{margin-left:auto;background:none;border:0;cursor:pointer;width:44px;height:44px;display:grid;place-items:center}
 
 /* Portada */
-.hero{position:relative;min-height:min(78vh,640px);display:flex;align-items:flex-end;padding:120px max(4vw,16px) 56px;overflow:hidden;
+.hero{position:relative;min-height:min(80vh,660px);display:flex;align-items:flex-end;padding:120px var(--px) 50px;overflow:hidden;
   background:radial-gradient(ellipse 70% 60% at 78% 30%,rgba(77,163,255,.45),transparent 60%),radial-gradient(ellipse 60% 70% at 20% 90%,rgba(31,107,255,.35),transparent 70%),linear-gradient(160deg,#0b2a6b 0%,#061433 55%,var(--bg) 100%)}
-.hero::after{content:"";position:absolute;inset:auto 0 0;height:140px;background:linear-gradient(0deg,var(--bg),transparent)}
+.hero .hbg{position:absolute;inset:0;background-size:cover;background-position:center 20%;opacity:0;transition:opacity .8s}
+.hero .hbg.on{opacity:1}
+.hero .hbg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,10,23,.92) 0%,rgba(4,10,23,.55) 45%,rgba(10,40,110,.25) 100%),linear-gradient(0deg,var(--bg) 0%,transparent 45%)}
+.hero::after{content:"";position:absolute;inset:auto 0 0;height:120px;background:linear-gradient(0deg,var(--bg),transparent)}
 .reels{position:absolute;right:-4%;top:14%;width:min(52vw,560px);aspect-ratio:1;opacity:.9}
 .reels svg{width:100%;height:100%}
-.hero .in{position:relative;z-index:1;max-width:620px}
+.hero .in{position:relative;z-index:1;max-width:640px}
 .badge{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--ice);margin-bottom:10px}
 .badge i{width:22px;height:22px;border-radius:5px;background:var(--blue);display:grid;place-items:center;font:16px/1 "Bebas Neue";color:#fff;font-style:normal}
 h1{font:clamp(44px,8vw,84px)/.95 "Bebas Neue",Impact,sans-serif;letter-spacing:1px;margin:0 0 12px;text-wrap:balance}
-.hero p{color:#c9d8f5;font-size:17px;margin:0 0 22px;max-width:52ch}
+.hero p{color:#c9d8f5;font-size:16px;margin:0 0 20px;max-width:52ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px;color:#c9d8f5;margin:0 0 10px;align-items:center}
+.meta .rt{color:var(--free);font-weight:800}
+.chip{border:1px solid rgba(168,212,255,.45);border-radius:4px;padding:0 6px;font-size:12px}
+.dots{display:flex;gap:6px;margin-top:22px}
+.dots button{width:22px;height:4px;border-radius:2px;border:0;padding:0;background:rgba(255,255,255,.3);cursor:pointer}
+.dots button[aria-current=true]{background:var(--sky)}
 .cta{display:flex;gap:10px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:8px;padding:12px 22px;min-height:48px;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:8px;padding:12px 22px;min-height:48px;font-weight:800;font-size:16px;cursor:pointer;text-decoration:none}
 .btn.w{background:#fff;color:#04112e}
-.btn.b{background:rgba(120,160,230,.28);color:#fff;backdrop-filter:blur(4px)}
+.btn.b{background:rgba(120,160,230,.25);color:#fff;backdrop-filter:blur(4px)}
 .btn.p{background:var(--blue);color:#fff}
-
-/* Buscador */
-.search{padding:0 max(4vw,16px);margin:-10px 0 8px;position:relative;z-index:2}
-.search form{display:flex;gap:8px;max-width:760px}
-input{font:16px Inter,sans-serif;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-height:48px;width:100%}
-input::placeholder{color:#6f86b3}
+.btn.sm{padding:8px 14px;min-height:44px;font-size:14px}
 
 /* Filas */
-.rowwrap{padding:18px 0 6px}
-.rowwrap h2{font:800 20px/1.2 Inter,sans-serif;margin:0 max(4vw,16px) 10px}
-.row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:max(4vw,16px);padding:6px max(4vw,16px) 14px;scrollbar-width:none}
+.rowwrap{padding:16px 0 4px}
+.rowwrap h2{font:800 20px/1.2 Inter,sans-serif;margin:0 var(--px) 8px;display:flex;align-items:center;gap:8px}
+.row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:var(--px);padding:6px var(--px) 14px;scrollbar-width:none}
 .row::-webkit-scrollbar{display:none}
-.tile{flex:0 0 clamp(150px,42vw,260px);scroll-snap-align:start;aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden;text-decoration:none;color:#fff;border:0;padding:0;cursor:pointer;text-align:left;
+.tile{flex:0 0 clamp(170px,46vw,280px);scroll-snap-align:start;aspect-ratio:16/9;border-radius:8px;position:relative;overflow:hidden;text-decoration:none;color:#fff;border:0;padding:0;cursor:pointer;text-align:left;
   transition:transform .2s,box-shadow .2s;background:var(--card)}
-.tile:hover{transform:scale(1.05);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:1}
-.tile .bgc{position:absolute;inset:0}
-.tile .nm{position:absolute;inset:0;display:grid;place-items:center;font:clamp(22px,5vw,32px)/1 "Bebas Neue",Impact,sans-serif;letter-spacing:1px;text-align:center;padding:8px;text-shadow:0 2px 10px rgba(0,0,0,.4)}
-.tile .ft{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;font-size:12px;font-weight:600;background:linear-gradient(0deg,rgba(0,0,0,.75),transparent);display:flex;justify-content:space-between;gap:6px}
+.tile:hover,.poster:hover{transform:scale(1.05);box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:1}
+.tile .bgc{position:absolute;inset:0;background-size:cover;background-position:center}
+.tile .nm{position:absolute;inset:0;display:grid;place-items:center;font:clamp(22px,5vw,30px)/1 "Bebas Neue",Impact,sans-serif;letter-spacing:1px;text-align:center;padding:8px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.tile.img .nm{place-items:end start;padding:10px 10px 26px;font-size:22px}
+.tile .ft{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;font-size:12px;font-weight:600;background:linear-gradient(0deg,rgba(0,0,0,.8),transparent);display:flex;justify-content:space-between;gap:6px}
 .tile .ft span:last-child{color:var(--ice)}
-.tile.tall{flex-basis:clamp(120px,30vw,180px);aspect-ratio:2/3}
-.tile.tall .nm{font-size:clamp(20px,4.6vw,28px);align-items:end;padding-bottom:22px}
-.res a{flex:0 0 auto;scroll-snap-align:start;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-size:14px;white-space:nowrap}
+.tile.tall{flex-basis:clamp(120px,30vw,170px);aspect-ratio:2/3}
+.tile.tall .nm{font-size:clamp(20px,4.6vw,26px);align-items:end;padding-bottom:20px}
+.tile .ep{position:absolute;left:10px;top:8px;font-size:12px;font-weight:800;background:rgba(4,10,23,.8);padding:2px 8px;border-radius:4px}
+.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}
+.prog i{display:block;height:100%;background:var(--sky)}
+
+/* Pósters */
+.poster{flex:0 0 clamp(112px,29vw,168px);scroll-snap-align:start;aspect-ratio:2/3;border-radius:8px;overflow:hidden;position:relative;border:0;padding:0;cursor:pointer;
+  background:linear-gradient(160deg,#16306b,#0a1630);transition:transform .2s,box-shadow .2s;color:#fff;text-align:left}
+.poster img{width:100%;height:100%;object-fit:cover}
+.poster .pt{position:absolute;inset:auto 0 0;padding:28px 8px 8px;font-size:13px;font-weight:800;line-height:1.2;background:linear-gradient(0deg,rgba(0,0,0,.85),transparent)}
+.poster.noimg .pt{inset:0;display:grid;place-items:center;text-align:center;background:none;font:22px/1 "Bebas Neue",Impact,sans-serif}
+.poster .fr{position:absolute;top:6px;left:6px;background:var(--free);color:#03281a;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px}
+.poster.sk{animation:pulse 1.2s ease-in-out infinite}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,150px),1fr));gap:10px}
+.pgrid .poster{flex:none;width:100%}
+.res{display:flex;flex-wrap:wrap;gap:8px}
+.res a{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-size:14px}
 .res a:hover{border-color:var(--sky)}
 
-/* Mi lista */
-.page{padding:calc(84px + env(safe-area-inset-top)) max(4vw,16px) 24px;max-width:1240px;margin:0 auto}
+/* Páginas */
+.page{padding:calc(84px + env(safe-area-inset-top)) var(--px) 24px;max-width:1240px;margin:0 auto}
 .page h1{font-size:clamp(40px,7vw,64px)}
+.page h2{font:800 20px/1.2 Inter,sans-serif;margin:28px 0 12px}
 .lead{color:var(--mute);max-width:62ch;margin:0 0 18px}
+input,select{font:16px Inter,sans-serif;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-height:48px;width:100%}
+input::placeholder{color:#6f86b3}
+.sbar{display:flex;gap:8px;margin-bottom:18px;position:sticky;top:calc(68px + env(safe-area-inset-top));z-index:5}
+.msg{font-size:14px;color:var(--ice);min-height:1.5em;margin:8px 0 14px}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:28px;color:var(--mute);text-align:center}
+.keybox{margin:18px var(--px);background:linear-gradient(135deg,#0f2a66,#0a1630);border:1px solid var(--sky);border-radius:12px;padding:18px}
+.keybox h2{font:800 20px/1.2 Inter,sans-serif;margin:0 0 6px}
+.keybox p{color:#c9d8f5;margin:0 0 12px;max-width:62ch}
+.keybox small{color:var(--mute)}
+.warn{background:#3a2a07;border:1px solid #7a5a12;color:#ffe3a3;border-radius:10px;padding:12px 14px;margin:12px var(--px);font-size:14px}
+
+/* Ficha de serie */
+.dhead{position:relative;min-height:min(72vh,560px);display:flex;align-items:flex-end;padding:110px var(--px) 28px;background:var(--bg2) center 20%/cover no-repeat}
+.dhead::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,10,23,.95),rgba(4,10,23,.5) 60%,rgba(4,10,23,.2)),linear-gradient(0deg,var(--bg),transparent 55%)}
+.dhead .in{position:relative;display:flex;gap:22px;align-items:flex-end;max-width:1240px;width:100%}
+.dhead .ps{width:clamp(110px,22vw,220px);flex:none;border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.dbody{padding:0 var(--px) 30px;max-width:1240px;margin:0 auto}
+.dbody h2{font:800 20px/1.2 Inter,sans-serif;margin:30px 0 12px}
+.ov{max-width:72ch;color:#d6e2f8}
+.prov{display:flex;flex-wrap:wrap;gap:10px}
+.prov a{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 14px 8px 8px;text-decoration:none;min-height:56px}
+.prov a.free{border-color:var(--free)}
+.prov img{width:40px;height:40px;border-radius:8px}
+.prov small{display:block;font-size:12px;color:var(--mute)}
+.prov .g{color:var(--free);font-weight:800}
+.link{display:flex;gap:8px;flex-wrap:wrap}
+.link input{flex:1 1 240px;width:auto}
+.seasons{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.seasons button{flex:none;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:600}
+.seasons button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.eps{display:grid;gap:10px;margin-top:10px}
+.epi{display:grid;grid-template-columns:clamp(120px,30vw,200px) minmax(0,1fr);gap:12px;background:var(--bg2);border-radius:10px;overflow:hidden}
+.epi .st{aspect-ratio:16/9;background:var(--card) center/cover}
+.epi div:last-child{padding:8px 10px 8px 0}
+.epi b{display:block;font-size:15px}
+.epi small{color:var(--mute)}
+.epi p{margin:4px 0 0;font-size:14px;color:#c4d2ee;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cast{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
+.cast div{flex:0 0 92px;text-align:center;font-size:13px}
+.cast img,.cast i{width:80px;height:80px;border-radius:50%;object-fit:cover;margin:0 auto 6px;background:var(--card);display:block}
+.cast small{color:var(--mute);display:block}
+
+/* Reproductor */
 .player{background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;box-shadow:0 20px 60px rgba(31,107,255,.25)}
-.player iframe{width:100%;height:100%;border:0;display:block}
+.player>div,.player iframe{width:100%;height:100%;border:0;display:block}
 .now{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 26px}
 .now b{font-size:18px}
+.ytlink{color:var(--ice);font-size:14px;text-decoration:underline}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.watching>h1,.watching>.lead{display:none}
+
+/* Mi lista */
 form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px}
-.msg{font-size:14px;color:var(--ice);min-height:1.5em;margin:8px 0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
 .item{background:var(--bg2);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
 .item .tile{width:100%;flex:none;border-radius:0}
@@ -88,42 +158,35 @@ form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;g
 .item .info{padding:10px 12px 12px}
 .item .info b{display:block}
 .item .info small{color:var(--mute)}
-.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.acts .btn{padding:8px 14px;min-height:44px;font-size:14px}
-.empty{border:1px dashed var(--line);border-radius:10px;padding:28px;color:var(--mute);text-align:center}
-.note{font-size:13px;color:#7489b3;margin:26px max(4vw,16px) 10px;max-width:70ch}
+.backup{margin-top:34px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px}
+.backup h2{margin:0 0 6px;font-size:18px}
+.backup p{color:var(--mute);font-size:14px;margin:0 0 12px}
+textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}
+.note{font-size:13px;color:#7489b3;margin:26px var(--px) 10px;max-width:80ch}
 
 /* Barra inferior (celular) */
 .tabs{position:fixed;inset:auto 0 0;z-index:20;display:none;background:rgba(4,10,23,.97);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
 .tabs button{flex:1;background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mute);min-height:52px;justify-content:center}
 .tabs button[aria-current=true]{color:var(--ink)}
 .tabs button[aria-current=true] svg{color:var(--sky)}
-@media(max-width:720px){
-  .links{display:none}.tabs{display:flex}
-  .reels{width:78vw;right:-22%;top:10%;opacity:.55}
-  form.add{grid-template-columns:1fr}
-  .hero{min-height:70vh;padding-bottom:44px}
-}
-@media(min-width:721px){body{padding-bottom:0}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tile{transition:none}.reels g{animation:none!important}}
-@keyframes spin{to{transform:rotate(360deg)}}
-.watching>h1,.watching>.lead{display:none}
+
 /* Pantalla de inicio */
 #splash{position:fixed;inset:0;z-index:99;background:var(--bg);display:grid;place-items:center;transition:opacity .4s}
 #splash.out{opacity:0;pointer-events:none}
 #splash .logo{font-size:64px;animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.55;transform:scale(.97)}}
-/* Progreso */
-.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}
-.prog i{display:block;height:100%;background:var(--sky)}
-.tile .ep{position:absolute;left:10px;top:8px;font-size:12px;font-weight:800;background:rgba(4,10,23,.75);padding:2px 8px;border-radius:4px}
-.player>div,.player iframe{width:100%;height:100%;border:0;display:block}
-.ytlink{color:var(--ice);font-size:14px;text-decoration:underline}
-.backup{margin-top:34px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px}
-.backup h2{font:800 18px/1.2 Inter,sans-serif;margin:0 0 6px}
-.backup p{color:var(--mute);font-size:14px;margin:0 0 12px}
-textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}
-@media(prefers-reduced-motion:reduce){#splash .logo{animation:none}}
+@keyframes pulse{50%{opacity:.55}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media(max-width:720px){
+  .links{display:none}.tabs{display:flex}
+  .reels{width:78vw;right:-22%;top:10%;opacity:.55}
+  form.add{grid-template-columns:1fr}
+  .hero{min-height:74vh;padding-bottom:36px}
+  .dhead .in{flex-direction:column;align-items:flex-start}
+  .dhead .ps{width:120px}
+}
+@media(min-width:721px){body{padding-bottom:0}}
+@media(prefers-reduced-motion:reduce){.tile,.poster{transition:none}.reels g,#splash .logo,.poster.sk{animation:none!important}.hero .hbg{transition:none}}
 </style>
 </head>
 <body>
@@ -133,16 +196,19 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <button class="logo" data-v="inicio" aria-label="REELFLIX, inicio">REEL<b>FLIX</b></button>
   <nav class="links">
     <button data-v="inicio" aria-current="true">Inicio</button>
-    <button data-v="lista">Mi lista</button>
+    <button data-v="buscar" aria-current="false">Buscar</button>
+    <button data-v="lista" aria-current="false">Mi lista</button>
   </nav>
   <button class="sbtn" data-v="buscar" aria-label="Buscar">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
   </button>
 </header>
 
+<!-- INICIO -->
 <section id="v-inicio">
-  <div class="hero">
-    <div class="reels" aria-hidden="true">
+  <div class="hero" id="hero">
+    <div class="hbg" id="hbg"></div>
+    <div class="reels" id="reels" aria-hidden="true">
       <svg viewBox="0 0 200 200">
         <defs><radialGradient id="rg" cx=".4" cy=".35"><stop offset="0" stop-color="#bfe0ff"/><stop offset=".6" stop-color="#4da3ff"/><stop offset="1" stop-color="#1f6bff"/></radialGradient></defs>
         <g style="transform-origin:100px 100px;animation:spin 40s linear infinite">
@@ -153,61 +219,117 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
         </g>
       </svg>
     </div>
-    <div class="in">
-      <div class="badge"><i>R</i> MINISERIES GRATIS</div>
-      <h1>Todas tus miniseries gratis en un solo lugar</h1>
-      <p>Tubi, Pluto TV, ViX, YouTube y más plataformas legales. Busca un título y te llevo directo a verlo.</p>
-      <div class="cta">
-        <button class="btn w" id="goSearch"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> Buscar una serie</button>
+    <div class="in" id="heroIn">
+      <div class="badge"><i>R</i> <span id="hBadge">MINISERIES GRATIS</span></div>
+      <h1 id="hTitle">Todas tus miniseries gratis en un solo lugar</h1>
+      <div class="meta" id="hMeta"></div>
+      <p id="hText">Tubi, Pluto TV, ViX, YouTube y más plataformas legales. Busca un título y te llevo directo a verlo.</p>
+      <div class="cta" id="hCta">
+        <button class="btn w" data-v="buscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> Buscar una serie</button>
         <button class="btn b" data-v="lista">+ Mi lista</button>
       </div>
+      <div class="dots" id="hDots"></div>
     </div>
   </div>
 
-  <div class="search" id="buscar">
-    <form id="sf">
-      <input id="q" type="search" placeholder="Títulos, géneros, países…" autocomplete="off" aria-label="Buscar miniserie">
-      <button class="btn p" type="submit">Buscar</button>
+  <div class="warn" id="apiWarn" hidden></div>
+  <div class="keybox" id="keyBox" hidden>
+    <h2 id="keyTitle">Activa el catálogo de series</h2>
+    <p id="keyText"></p>
+    <form class="link" id="keyForm">
+      <input id="keyIn" placeholder="Clave de la API (32 letras y números)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Clave de la API de TMDB">
+      <button class="btn p" type="submit">Activar</button>
     </form>
-  </div>
-
-  <div class="rowwrap" id="resWrap" hidden>
-    <h2 id="resTitle">Resultados</h2>
-    <div class="row res" id="results"></div>
+    <p class="msg" id="keyMsg" role="status"></p>
+    <small>La encuentras en <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a>, en “Clave de la API”.</small>
   </div>
 
   <div class="rowwrap" id="contRow" hidden>
     <h2>Continuar viendo</h2>
     <div class="row" id="contTiles"></div>
   </div>
-
   <div class="rowwrap" id="mineRow" hidden>
     <h2>Mi lista</h2>
     <div class="row" id="mineTiles"></div>
   </div>
 
+  <div id="catRows"></div>
+
   <div class="rowwrap">
     <h2>Plataformas gratuitas</h2>
     <div class="row" id="platforms"></div>
   </div>
-
   <div class="rowwrap">
     <h2>Explora por género</h2>
     <div class="row" id="genres"></div>
   </div>
 
-  <p class="note">REELFLIX no aloja ningún video. Las plataformas se abren en su app o web oficial y se financian con anuncios; lo disponible depende de tu país.</p>
+  <p class="note">REELFLIX no aloja ningún video: las series se ven en sus plataformas oficiales. Datos e imágenes de TMDB; disponibilidad por país gracias a JustWatch. Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.</p>
 </section>
 
+<!-- BUSCAR -->
+<section id="v-buscar" class="page" hidden>
+  <h1 id="bTitle">Buscar</h1>
+  <form class="sbar" id="sf">
+    <input id="q" type="search" placeholder="Títulos de series, novelas, doramas…" autocomplete="off" aria-label="Buscar serie">
+    <button class="btn p" type="submit">Buscar</button>
+  </form>
+  <div id="sRes"></div>
+  <div id="sExt" hidden>
+    <h2>Buscar también en las plataformas</h2>
+    <div class="res" id="results"></div>
+  </div>
+</section>
+
+<!-- FICHA DE SERIE -->
+<section id="v-serie" hidden>
+  <div class="dhead" id="dHead">
+    <div class="in">
+      <img class="ps" id="dPoster" alt="" hidden>
+      <div>
+        <div class="badge" id="dBadge"></div>
+        <h1 id="dTitle">Cargando…</h1>
+        <div class="meta" id="dMeta"></div>
+        <div class="cta" id="dCta"></div>
+      </div>
+    </div>
+  </div>
+  <div class="dbody">
+    <div id="dTrailer" hidden><div class="player" id="trailerBox"></div></div>
+    <p class="ov" id="dOverview"></p>
+
+    <h2>Dónde verla en Colombia</h2>
+    <div id="dProv"></div>
+
+    <h2>¿La encontraste completa en YouTube?</h2>
+    <p class="lead" style="margin-bottom:10px">Pega el enlace de la lista con los capítulos y la verás dentro de REELFLIX; recordará en qué capítulo vas.</p>
+    <form class="link" id="dLink">
+      <input id="dUrl" placeholder="youtube.com/playlist?list=… o archive.org/details/…" aria-label="Enlace de los capítulos">
+      <button class="btn p" type="submit">Guardar</button>
+    </form>
+    <p class="msg" id="dMsg" role="status"></p>
+
+    <div id="dSeasonsWrap">
+      <h2>Temporadas y capítulos</h2>
+      <div class="seasons" id="dSeasons"></div>
+      <div class="eps" id="dEps"></div>
+    </div>
+    <div id="dCastWrap"><h2>Reparto</h2><div class="cast" id="dCast"></div></div>
+  </div>
+  <div class="rowwrap" id="dSimWrap"><h2>Te puede gustar</h2><div class="row" id="dSim"></div></div>
+  <p class="note">Datos e imágenes de TMDB. Disponibilidad en Colombia según JustWatch.</p>
+</section>
+
+<!-- MI LISTA -->
 <section id="v-lista" class="page" hidden>
   <h1>Mi lista</h1>
-  <p class="lead">Pega un enlace de YouTube (video o lista con todos los capítulos) o de Internet Archive y se reproduce aquí. Otros enlaces se abren en su plataforma.</p>
+  <p class="lead">Guarda series desde su ficha, o pega un enlace de YouTube (video o lista con todos los capítulos) o de Internet Archive y se reproduce aquí.</p>
   <div id="nowWrap" hidden>
     <div class="player" id="playerBox"></div>
     <div class="now">
       <div><b id="nowTitle"></b><br><small id="nowEp" class="lead"></small></div>
       <div class="acts"><a class="ytlink" id="extLink" target="_blank" rel="noopener">¿No carga? Ábrelo en su app ↗</a>
-      <button class="btn b" id="close" type="button">Cerrar</button></div>
+      <button class="btn b sm" id="close" type="button">Cerrar</button></div>
     </div>
   </div>
   <form class="add" id="af">
@@ -220,291 +342,25 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
 
   <div class="backup">
     <h2>Respaldo de tu lista</h2>
-    <p>Tu lista se guarda solo en este teléfono. Copia el respaldo y guárdalo (por ejemplo, envíatelo por WhatsApp) para recuperarlo si cambias de celular o reinstalas la app.</p>
+    <p>Tu lista (y la clave del catálogo) se guarda solo en este teléfono. Copia el respaldo y guárdalo (por ejemplo, envíatelo por WhatsApp) para recuperarlo si cambias de celular o reinstalas la app.</p>
     <div class="acts">
-      <button class="btn p" id="bkCopy" type="button">Copiar respaldo</button>
-      <button class="btn b" id="bkShow" type="button">Restaurar</button>
+      <button class="btn p sm" id="bkCopy" type="button">Copiar respaldo</button>
+      <button class="btn b sm" id="bkShow" type="button">Restaurar</button>
+      <button class="btn b sm" id="keyChange" type="button">Cambiar clave del catálogo</button>
     </div>
     <div id="bkBox" hidden>
       <textarea id="bkText" placeholder="Pega aquí tu respaldo" aria-label="Respaldo"></textarea>
-      <div class="acts"><button class="btn p" id="bkLoad" type="button">Restaurar lista</button></div>
+      <div class="acts"><button class="btn p sm" id="bkLoad" type="button">Restaurar lista</button></div>
     </div>
   </div>
 </section>
 
 <nav class="tabs" aria-label="Navegación">
   <button data-v="inicio" aria-current="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Inicio</button>
-  <button data-v="buscar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar</button>
-  <button data-v="lista"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
+  <button data-v="buscar" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar</button>
+  <button data-v="lista" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
 </nav>
 
-<script>
-{
-const PLATFORMS = [
-  {n:'Tubi', g:['#2a5cff','#0b1f66'], d:'Gran catálogo', url:'https://tubitv.com', s:q=>'https://tubitv.com/search/'+encodeURIComponent(q)},
-  {n:'Pluto TV', g:['#1d4fd6','#081640'], d:'Canales en vivo', url:'https://pluto.tv'},
-  {n:'ViX', g:['#3a7bff','#0a2a7a'], d:'Novelas latinas', url:'https://vix.com'},
-  {n:'RTVC Play', g:['#3d7bff','#0c2a6e'], d:'Series colombianas', url:'https://www.rtvcplay.co'},
-  {n:'YouTube', g:['#4da3ff','#0d3c94'], d:'Series completas', url:'https://www.youtube.com', s:q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q+' serie completa'), inApp:true},
-  {n:'Plex', g:['#2f6fe0','#0a1d55'], d:'Series con anuncios', url:'https://watch.plex.tv'},
-  {n:'Canela.TV', g:['#5b8cff','#16307a'], d:'En español', url:'https://www.canela.tv'},
-  {n:'RTVE Play', g:['#2a66d9','#0b2459'], d:'Series españolas', url:'https://www.rtve.es/play/'},
-  {n:'Internet Archive', g:['#6fb6ff','#123a80'], d:'Clásicos', url:'https://archive.org/details/movies', s:q=>'https://archive.org/search?query='+encodeURIComponent(q)+'&and[]=mediatype%3A%22movies%22', inApp:true},
-];
-const GENRES = [
-  ['Miniserie española','#1f6bff'],['Novela turca','#2b59c3'],['Dorama','#3f8cff'],['Thriller policiaco','#163f99'],
-  ['Documental','#2f7fd8'],['Miniserie histórica','#1d4fa8'],['Novela colombiana','#3569e0'],['Ciencia ficción','#0f3a8a']
-];
-const KEY = 'reelflix-lista';
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const grad = (a,b) => `linear-gradient(135deg,${a},${b})`;
-
-/* ---------- Datos ---------- */
-function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} }
-let list = load();
-let uid = Date.now();
-for (const it of list) if (!it.id) it.id = String(uid++);
-save();
-const byId = id => list.find(i => i.id === id);
-
-/* ---------- Navegación con historial (el botón atrás vuelve a la vista anterior) ---------- */
-let current = null, playing = false;
-function show(v){
-  if (v === 'ver' && !current) v = 'lista';
-  const view = (v === 'lista' || v === 'ver') ? 'lista' : 'inicio';
-  const tab = v === 'ver' ? 'lista' : v;
-  for (const b of document.querySelectorAll('[aria-current]')) b.setAttribute('aria-current', b.dataset.v === tab);
-  $('#v-inicio').hidden = view !== 'inicio';
-  $('#v-lista').hidden = view !== 'lista';
-  $('#v-lista').classList.toggle('watching', v === 'ver');
-  if (v !== 'ver') stopPlayer();
-  else if (!playing) startPlayer(current);
-  render();
-  if (v === 'buscar') { $('#buscar').scrollIntoView({block:'center'}); $('#q').focus({preventScroll:true}); }
-  else window.scrollTo(0, 0);
-}
-function go(v){ if (location.hash.slice(1) === v) show(v); else location.hash = v; }
-addEventListener('hashchange', () => show(location.hash.slice(1) || 'inicio'));
-document.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); });
-$('#goSearch').addEventListener('click', () => go('buscar'));
-addEventListener('scroll', () => $('#top').classList.toggle('solid', scrollY > 40), {passive:true});
-
-/* ---------- Plataformas y géneros ---------- */
-$('#platforms').innerHTML = PLATFORMS.map(p => `
-  <a class="tile" href="${p.url}" target="_blank" rel="noopener">
-    <div class="bgc" style="background:${grad(p.g[0], p.g[1])}"></div>
-    <div class="nm">${esc(p.n)}</div>
-    <div class="ft"><span>${esc(p.d)}</span><span>${p.inApp ? 'Ver aquí' : 'App oficial'}</span></div>
-  </a>`).join('');
-$('#genres').innerHTML = GENRES.map(([g, c]) => `
-  <button class="tile tall" data-g="${esc(g)}">
-    <div class="bgc" style="background:${grad(c, '#040a17')}"></div>
-    <div class="nm">${esc(g)}</div>
-  </button>`).join('');
-$('#genres').addEventListener('click', e => {
-  const t = e.target.closest('[data-g]'); if (!t) return;
-  $('#q').value = t.dataset.g; search(t.dataset.g);
-});
-
-/* ---------- Búsqueda ---------- */
-function search(q){
-  q = q.trim(); if (!q) return;
-  $('#resTitle').textContent = `Ver “${q}” en…`;
-  $('#results').innerHTML = PLATFORMS.map(p =>
-    `<a href="${esc(p.s ? p.s(q) : p.url)}" target="_blank" rel="noopener">${p.s ? 'Buscar en' : 'Abrir'} ${esc(p.n)} →</a>`).join('');
-  $('#resWrap').hidden = false;
-  $('#resWrap').scrollIntoView({behavior:'smooth', block:'center'});
-}
-$('#sf').addEventListener('submit', e => { e.preventDefault(); search($('#q').value); });
-
-/* ---------- Enlaces que se pueden ver dentro ---------- */
-function embed(raw){
-  let u; try { u = new URL(String(raw).trim()); } catch { return null; }
-  const h = u.hostname.replace(/^www\.|^m\./, '');
-  const list = u.searchParams.get('list');
-  if (h === 'youtube.com' || h === 'youtu.be' || h === 'music.youtube.com') {
-    let id = h === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v');
-    const m = u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{6,})/); if (m) id = m[1];
-    if (id && !/^[\w-]{6,}$/.test(id)) id = null;
-    if (!id && !list) return null;
-    const src = id ? `https://www.youtube-nocookie.com/embed/${id}${list ? '?list='+encodeURIComponent(list) : ''}`
-                   : `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list)}`;
-    return {kind:'YouTube', id, list, src};
-  }
-  if (h === 'archive.org') {
-    const m = u.pathname.match(/^\/(?:details|embed)\/([^/?#]+)/);
-    if (m) return {kind:'Internet Archive', src:`https://archive.org/embed/${encodeURIComponent(decodeURIComponent(m[1]))}?playlist=1`};
-  }
-  return null;
-}
-const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
-const fmt = t => { t = Math.floor(t || 0); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
-  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
-
-/* ---------- Reproductor con progreso ---------- */
-let yt = null, tick = null, ytReady = null;
-function loadYT(){
-  return ytReady ||= new Promise((res, rej) => {
-    if (window.YT && YT.Player) return res();
-    window.onYouTubeIframeAPIReady = res;
-    const sc = document.createElement('script');
-    sc.src = 'https://www.youtube.com/iframe_api';
-    sc.onerror = () => { ytReady = null; rej(); };
-    document.head.appendChild(sc);
-    setTimeout(() => rej(), 8000);
-  });
-}
-function epText(it){
-  const parts = [];
-  if (it.ep != null) parts.push('Capítulo ' + (it.ep + 1));
-  if (it.epTitle) parts.push(it.epTitle);
-  if (it.time > 5) parts.push('ibas en ' + fmt(it.time));
-  return parts.join(' · ');
-}
-function track(){
-  if (!current || !yt || !yt.getCurrentTime) return;
-  try {
-    const t = yt.getCurrentTime(), d = yt.getDuration();
-    if (t > 0) { current.time = t; current.dur = d; }
-    const idx = yt.getPlaylistIndex ? yt.getPlaylistIndex() : -1;
-    if (idx >= 0) current.ep = idx;
-    const vd = yt.getVideoData && yt.getVideoData();
-    if (vd && vd.title) current.epTitle = vd.title;
-    current.seen = Date.now();
-    save();
-    $('#nowEp').textContent = epText(current);
-  } catch {}
-}
-function plainFrame(src){
-  const f = document.createElement('iframe');
-  f.src = src; f.title = 'Reproductor';
-  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-  f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
-  $('#playerBox').replaceChildren(f);
-}
-function startPlayer(it){
-  const e = embed(it.url); if (!e) return;
-  playing = true;
-  $('#nowWrap').hidden = false;
-  $('#nowTitle').textContent = it.t;
-  $('#nowEp').textContent = epText(it);
-  $('#extLink').href = it.url;
-  it.seen = Date.now(); save();
-  if (e.kind !== 'YouTube') { plainFrame(e.src); return; }
-  loadYT().then(() => {
-    if (current !== it || !playing) return;
-    const div = document.createElement('div');
-    $('#playerBox').replaceChildren(div);
-    const vars = {autoplay:1, playsinline:1, rel:0, start:Math.floor(it.time > 5 ? it.time - 3 : 0)};
-    const opts = {host:'https://www.youtube-nocookie.com', playerVars:vars,
-      events:{onStateChange: ev => { if (ev.data === 0) { current.time = 0; save(); } track(); }}};
-    if (e.list) { vars.listType = 'playlist'; vars.list = e.list; vars.index = it.ep || 0; if (e.id && it.ep == null) opts.videoId = e.id; }
-    else opts.videoId = e.id;
-    yt = new YT.Player(div, opts);
-    clearInterval(tick); tick = setInterval(track, 5000);
-  }).catch(() => { if (current === it && playing) plainFrame(e.src + (e.src.includes('?') ? '&' : '?') + 'start=' + Math.floor(it.time || 0) + (e.list && it.ep ? '&index=' + it.ep : '')); });
-}
-function stopPlayer(){
-  if (!playing) return;
-  track();
-  clearInterval(tick); tick = null;
-  try { yt && yt.destroy(); } catch {}
-  yt = null; playing = false;
-  $('#playerBox').replaceChildren();
-  $('#nowWrap').hidden = true;
-}
-function play(id){
-  const it = byId(id); if (!it) return;
-  if (!embed(it.url)) { const a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; a.click(); it.seen = Date.now(); save(); render(); return; }
-  if (playing) stopPlayer();
-  current = it;
-  if (location.hash === '#ver') show('ver'); else location.hash = 'ver';
-}
-$('#close').addEventListener('click', () => { if (location.hash === '#ver' && history.length > 1) history.back(); else go('lista'); });
-
-/* ---------- Mi lista ---------- */
-function tileFor(it){
-  const e = embed(it.url);
-  const c = e ? (e.kind === 'YouTube' ? ['#4da3ff','#0d3c94'] : ['#6fb6ff','#123a80']) : ['#2a4d8f','#0a1630'];
-  const pct = it.dur ? Math.min(100, Math.round(100 * (it.time || 0) / it.dur)) : 0;
-  return `<button class="tile" data-play="${esc(it.id)}">
-    <div class="bgc" style="background:${grad(c[0], c[1])}"></div>
-    ${it.ep != null ? `<span class="ep">Cap. ${it.ep + 1}</span>` : ''}
-    <div class="nm">${esc(it.t)}</div>
-    <div class="ft"><span>${esc(e ? e.kind : hostOf(it.url))}</span><span>${e ? (it.time > 5 ? '▶ Seguir' : '▶ Ver') : 'Abrir ↗'}</span></div>
-    ${pct ? `<div class="prog"><i style="width:${pct}%"></i></div>` : ''}
-  </button>`;
-}
-function render(){
-  const cont = list.filter(i => i.seen).sort((a, b) => b.seen - a.seen);
-  $('#contRow').hidden = !cont.length;
-  $('#contTiles').innerHTML = cont.map(tileFor).join('');
-  $('#mineRow').hidden = !list.length;
-  $('#mineTiles').innerHTML = list.map(tileFor).join('');
-  const g = $('#mine');
-  if (!list.length) { g.innerHTML = '<div class="empty">Tu lista está vacía. Agrega tu primera miniserie con el formulario de arriba.</div>'; return; }
-  g.innerHTML = list.map(it => `<div class="item">${tileFor(it)}
-    <div class="info"><b>${esc(it.t)}</b><small>${esc(epText(it) || hostOf(it.url))}</small>
-      <div class="acts"><button class="btn b" data-del="${esc(it.id)}" aria-label="Quitar ${esc(it.t)}">Quitar</button></div></div></div>`).join('');
-}
-document.addEventListener('click', e => {
-  const p = e.target.closest('[data-play]');
-  if (p) { play(p.dataset.play); return; }
-  const d = e.target.closest('[data-del]'); if (!d) return;
-  const idx = list.findIndex(i => i.id === d.dataset.del); if (idx < 0) return;
-  const removed = list.splice(idx, 1)[0]; save(); render();
-  $('#msg').innerHTML = `Quitaste “${esc(removed.t)}”. <a href="#" id="undo">Deshacer</a>`;
-  $('#undo').onclick = ev => { ev.preventDefault(); list.splice(idx, 0, removed); save(); render(); $('#msg').textContent = ''; };
-});
-
-$('#af').addEventListener('submit', e => {
-  e.preventDefault();
-  const t = $('#t').value.trim(), url = $('#u').value.trim();
-  try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { $('#msg').textContent = 'Ese enlace no es válido. Debe empezar con https://'; return; }
-  list.unshift({id:String(uid++), t, url}); save(); render();
-  $('#msg').textContent = embed(url) ? `“${t}” se agregó y se puede ver aquí.` : `“${t}” se agregó. Se abrirá en su plataforma.`;
-  $('#af').reset();
-});
-
-/* ---------- Respaldo ---------- */
-const toCode = () => 'REELFLIX1:' + btoa(unescape(encodeURIComponent(JSON.stringify(list.map(({id, t, url, ep, epTitle, time, dur, seen}) => ({id, t, url, ep, epTitle, time, dur, seen}))))));
-$('#bkCopy').addEventListener('click', async () => {
-  const code = toCode();
-  try { await navigator.clipboard.writeText(code); $('#msg').textContent = 'Respaldo copiado. Pégalo en WhatsApp o en tus notas para guardarlo.'; }
-  catch {
-    $('#bkBox').hidden = false; $('#bkText').value = code; $('#bkText').select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch {}
-    $('#msg').textContent = ok ? 'Respaldo copiado. Pégalo en WhatsApp o en tus notas para guardarlo.' : 'Mantén presionado el texto de abajo y elige Copiar.';
-  }
-  $('#msg').scrollIntoView({block:'center'});
-});
-$('#bkShow').addEventListener('click', () => { $('#bkBox').hidden = false; $('#bkText').value = ''; $('#bkText').focus(); });
-$('#bkLoad').addEventListener('click', () => {
-  try {
-    const raw = $('#bkText').value.trim().replace(/^REELFLIX1:/, '');
-    const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
-    if (!Array.isArray(data)) throw 0;
-    let n = 0;
-    for (const it of data) {
-      if (!it || typeof it.t !== 'string' || typeof it.url !== 'string' || list.some(x => x.url === it.url)) continue;
-      list.push({...it, id:String(uid++)}); n++;
-    }
-    save(); render(); $('#bkBox').hidden = true;
-    $('#msg').textContent = n ? `Listo: se recuperaron ${n} series.` : 'Esas series ya estaban en tu lista.';
-  } catch { $('#msg').textContent = 'Ese respaldo no es válido. Copia el texto completo, empezando por REELFLIX1:'; }
-  $('#msg').scrollIntoView({block:'center'});
-});
-
-/* ---------- Inicio ---------- */
-show(location.hash.slice(1) || 'inicio');
-setTimeout(() => { $('#splash').classList.add('out'); setTimeout(() => $('#splash').remove(), 450); }, 500);
-addEventListener('pagehide', track);
-document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
-
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-}
-</script>
+<script src="app.js"></script>
 </body>
 </html>
