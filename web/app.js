@@ -130,7 +130,7 @@ const langName = c => LANGS[c] || 'Otro idioma';
 let current = null, playing = false, view = '';
 function show(v){
   if (v === 'ver' && !current) v = 'lista';
-  if (v === 'feed' && !miniShorts.length) v = 'mini';
+  if (v === 'feed' && !feedItems.length) v = 'mini';
   let sec = v, tab = v;
   if (v.startsWith('serie-')) { sec = 'serie'; tab = 'inicio'; }
   else if (v.startsWith('genero-')) { sec = 'buscar'; tab = 'buscar'; }
@@ -139,7 +139,7 @@ function show(v){
   else if (!['inicio', 'buscar', 'lista', 'mini'].includes(v)) { sec = tab = 'inicio'; }
   for (const b of document.querySelectorAll('[aria-current]')) if (b.dataset.v) b.setAttribute('aria-current', b.dataset.v === tab);
   for (const s of ['inicio', 'buscar', 'serie', 'lista', 'mini']) $('#v-' + s).hidden = s !== sec;
-  if (v === 'feed' && miniShorts.length) openFeed(); else closeFeed();
+  if (v === 'feed' && feedItems.length) openFeed(); else closeFeed();
   $('#v-lista').classList.toggle('watching', v === 'ver');
   if (v !== 'ver') stopPlayer();
   if (sec !== 'serie') stopTrailer();
@@ -742,34 +742,115 @@ function playTemp(t, url){
   if (location.hash === '#ver') show('ver'); else location.hash = 'ver';
 }
 
-/* ---------- Minidramas (formato vertical) ---------- */
+/* ---------- Minidramas (formato vertical, agrupados por serie) ---------- */
 const MINI_SETS = [
-  {s:'minidrama en español', l:'minidrama completo en español'},
+  {s:'minidrama en español capitulo', l:'minidrama completo en español'},
   {s:'drama corto doblado al español capitulo', l:'drama corto completo doblado al español'},
-  {s:'reelshort en español', l:'dramabox en español completo'},
+  {s:'reelshort en español capitulo', l:'dramabox en español completo'},
 ];
 const SPANISH_HINT = /espanol|doblad|latino|castellano/;
+const MPKEY = 'reelflix-minip';
 let miniSet = (() => { try { return +localStorage.getItem('reelflix-miniset') || 0; } catch { return 0; } })() % MINI_SETS.length;
-let miniShorts = [], miniLong = [], feedIdx = 0, miniLoading = false;
-async function miniSearch(q, duration){
-  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoDuration:duration, q, maxResults:25, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
-  return (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || '', ch:(i.snippet && i.snippet.channelTitle) || '',
+let miniSeries = [], miniLoose = [], miniLong = [], feedItems = [], feedSeries = null, feedIdx = 0, miniLoading = false;
+const miniProg = (() => { try { return JSON.parse(localStorage.getItem(MPKEY)) || {}; } catch { return {}; } })();
+const saveProg = () => { try { localStorage.setItem(MPKEY, JSON.stringify(miniProg)); } catch {} };
+
+/* Lee del título el nombre de la serie y el número de capítulo */
+const EP_MARK = /\b(?:cap[ií]tulo|cap\.?|episodio|ep\.?|parte)\s*#?\s*0*(\d{1,4})\b/i;
+function parseEp(title){
+  const clean0 = String(title).replace(/#[\p{L}\d_]+/gu, ' ').replace(/[\u{1F000}-\u{1FAFF}☀-➿]/gu, ' ');
+  const m = clean0.match(EP_MARK);
+  if (!m) return null;
+  let name = clean0.slice(0, m.index);
+  if (norm(name).length < 3) name = clean0.slice(m.index + m[0].length);
+  name = name.split(/\s[|｜–—]\s|\s-\s|\|/).find(x => norm(x).length >= 3) || '';
+  name = name.replace(/\((?:[^)]*(?:doblad|espa[ñn]ol|latino)[^)]*)\)/ig, ' ')
+    .replace(/\b(?:doblad[oa]s?\s+al\s+espa[ñn]ol|en\s+espa[ñn]ol|espa[ñn]ol\s+latino|doblaje\s+latino|completo|completa|serie|minidrama|drama\s+corto)\b/ig, ' ')
+    .replace(/[\s:·•,.\-–—|]+$/g, '').replace(/^[\s:·•,.\-–—|]+/g, '').replace(/\s+/g, ' ').trim();
+  if (norm(name).length < 3) return null;
+  return {n:+m[1], name};
+}
+const keyOf = name => norm(name).split(' ').filter(w => w && !STOP.has(w)).join(' ');
+function sameSeries(title, name){
+  const words = keyOf(name).split(' ').filter(w => w.length > 2);
+  const t = norm(title);
+  return words.length ? words.filter(w => t.includes(w)).length >= Math.ceil(words.length * .8) : false;
+}
+
+async function miniSearch(q, duration, max = 25){
+  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoDuration:duration, q, maxResults:max, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
+  return (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || '', ch:(i.snippet && i.snippet.channelTitle) || '', chId:(i.snippet && i.snippet.channelId) || '',
     thumb:(i.snippet && i.snippet.thumbnails && (i.snippet.thumbnails.high || i.snippet.thumbnails.medium || {}).url) || ''})).filter(x => x.id);
+}
+async function audioMap(ids){
+  const audio = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    const v = await ytApi('videos', {part:'snippet', id:ids.slice(i, i + 50).join(',')});
+    for (const x of v.items || []) audio[x.id] = (x.snippet && x.snippet.defaultAudioLanguage) || '';
+  }
+  return audio;
 }
 async function keepSpanish(arr){
   arr = arr.filter((x, i) => arr.findIndex(y => y.id === x.id) === i && !BAD_LANG.test(norm(x.title)));
-  const audio = {};
-  for (let i = 0; i < arr.length; i += 50) {
-    const v = await ytApi('videos', {part:'snippet', id:arr.slice(i, i + 50).map(x => x.id).join(',')});
-    for (const x of v.items || []) audio[x.id] = (x.snippet && x.snippet.defaultAudioLanguage) || '';
-  }
+  const audio = await audioMap(arr.map(x => x.id));
   return arr.filter(x => audio[x.id] ? /^es/i.test(audio[x.id]) : SPANISH_HINT.test(norm(x.title)));
 }
+function groupSeries(arr){
+  const groups = new Map(), loose = [];
+  for (const x of arr) {
+    const p = parseEp(x.title);
+    if (!p) { loose.push(x); continue; }
+    const k = x.chId + '|' + keyOf(p.name);
+    if (!groups.has(k)) groups.set(k, {key:k, name:p.name, ch:x.ch, chId:x.chId, eps:[]});
+    const g = groups.get(k);
+    if (!g.eps.some(e => e.n === p.n)) g.eps.push({...x, n:p.n});
+  }
+  const out = [...groups.values()];
+  for (const g of out) { g.eps.sort((a, b) => a.n - b.n); g.thumb = g.eps[0].thumb; }
+  out.sort((a, b) => b.eps.length - a.eps.length);
+  return {series:out, loose};
+}
+
+/* Trae todos los capítulos de una serie desde su canal y los ordena */
+async function loadSeriesEps(g){
+  const ck = 'mser-' + g.key;
+  const c = ytCacheGet(ck); if (c && c.length) return c;
+  let raw = [];
+  const pr = await ytApi('search', {part:'snippet', type:'playlist', channelId:g.chId, q:g.name, maxResults:5});
+  const pl = (pr.items || []).find(i => i.id && i.id.playlistId && sameSeries(i.snippet.title, g.name));
+  if (pl) {
+    let token = '';
+    for (let page = 0; page < 6; page++) {
+      const r = await ytApi('playlistItems', {part:'snippet', playlistId:pl.id.playlistId, maxResults:50, ...(token ? {pageToken:token} : {})});
+      for (const it of r.items || []) {
+        const sn = it.snippet || {};
+        const id = sn.resourceId && sn.resourceId.videoId;
+        if (id && !/^(Deleted|Private) video$/i.test(sn.title || '')) raw.push({id, title:sn.title, ch:g.ch, chId:g.chId, thumb:(sn.thumbnails && (sn.thumbnails.high || sn.thumbnails.medium || {}).url) || ''});
+      }
+      token = r.nextPageToken; if (!token) break;
+    }
+  }
+  if (raw.length < g.eps.length + 1) {
+    const vr = await ytApi('search', {part:'snippet', type:'video', channelId:g.chId, q:g.name, maxResults:50, order:'date'});
+    for (const i of vr.items || []) if (i.id && i.id.videoId) raw.push({id:i.id.videoId, title:i.snippet.title, ch:g.ch, chId:g.chId, thumb:(i.snippet.thumbnails && (i.snippet.thumbnails.high || i.snippet.thumbnails.medium || {}).url) || ''});
+  }
+  const eps = [...g.eps];
+  for (const x of raw) {
+    if (!sameSeries(x.title, g.name) || BAD_LANG.test(norm(x.title))) continue;
+    const p = parseEp(x.title); if (!p || eps.some(e => e.n === p.n)) continue;
+    eps.push({...x, n:p.n});
+  }
+  const audio = await audioMap(eps.map(e => e.id));
+  const ok = eps.filter(e => !audio[e.id] || /^es/i.test(audio[e.id])).sort((a, b) => a.n - b.n);
+  ytCacheSet(ck, ok);
+  return ok;
+}
+
 async function loadMini(next){
   const box = $('#miniBox');
   if (!YT_KEY) { box.innerHTML = ytKeyCard(false); bindYtKey(box, () => loadMini()); return; }
   if (next) { miniSet = (miniSet + 1) % MINI_SETS.length; try { localStorage.setItem('reelflix-miniset', miniSet); } catch {} }
-  const ck = 'mini-' + miniSet;
+  const ck = 'mini2-' + miniSet;
   let data = null;
   try { const o = JSON.parse(localStorage.getItem(YTC + ck)); if (o && Date.now() - o.at < 864e5) data = o.v; } catch {}
   if (!data) {
@@ -778,8 +859,9 @@ async function loadMini(next){
     box.innerHTML = '<div class="empty">Buscando minidramas en español…</div>';
     try {
       const set = MINI_SETS[miniSet];
-      const [sh, lg] = await Promise.all([miniSearch(set.s, 'short'), miniSearch(set.l, 'long')]);
-      data = {s:await keepSpanish(sh), l:await keepSpanish(lg)};
+      const [sh, lg] = await Promise.all([miniSearch(set.s, 'short', 50), miniSearch(set.l, 'long')]);
+      const g = groupSeries(await keepSpanish(sh));
+      data = {series:g.series, loose:g.loose, l:await keepSpanish(lg)};
       ytCacheSet(ck, data);
     } catch (e) {
       miniLoading = false;
@@ -789,21 +871,49 @@ async function loadMini(next){
     }
     miniLoading = false;
   }
-  miniShorts = data.s; miniLong = data.l;
-  const tile = (x, i, attr) => `<button class="vtile" type="button" ${attr}="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"><span>${esc(x.title)}</span></button>`;
+  miniSeries = data.series || []; miniLoose = data.loose || []; miniLong = data.l || [];
+  renderMini();
+}
+function renderMini(){
+  const box = $('#miniBox');
+  const card = (g, i) => {
+    const pr = miniProg[g.key];
+    const badge = pr ? `Sigue en el cap. ${pr.n}` : `${g.eps.length > 1 ? 'Desde el cap. ' + g.eps[0].n : 'Cap. ' + g.eps[0].n}`;
+    return `<button class="vtile" type="button" data-ser="${i}" style="${g.thumb ? `background-image:url(&quot;${esc(g.thumb)}&quot;)` : ''}">
+      <i>${esc(badge)}</i><span>${esc(g.name)}<br><small style="font-weight:400">${esc(g.ch)}</small></span></button>`;
+  };
+  const cont = miniSeries.map((g, i) => [g, i]).filter(([g]) => miniProg[g.key]).sort((a, b) => miniProg[b[0].key].at - miniProg[a[0].key].at);
   box.innerHTML =
-    (miniShorts.length ? `<h2>Capítulos cortos</h2><div class="vgrid">${miniShorts.map((x, i) => tile(x, i, 'data-feed')).join('')}</div>` : '')
+    (cont.length ? `<h2>Continuar viendo</h2><div class="vgrid">${cont.map(([g, i]) => card(g, i)).join('')}</div>` : '')
+    + (miniSeries.length ? `<h2>Series de minidramas</h2><div class="vgrid">${miniSeries.map(card).join('')}</div>` : '')
     + (miniLong.length ? `<h2>Minidramas completos</h2><div class="yteps">${miniLong.map((x, i) => `<button class="ytep" type="button" data-mlong="${i}">
         <div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
         <span>${esc(x.title)}<br><small>${esc(x.ch)}</small></span></button>`).join('')}</div>` : '')
-    + (!miniShorts.length && !miniLong.length ? '<div class="empty">No encontré minidramas en español esta vez.</div>' : '')
+    + (miniLoose.length ? `<h2>Otros capítulos cortos</h2><div class="vgrid">${miniLoose.map((x, i) => `<button class="vtile" type="button" data-loose="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"><span>${esc(x.title)}</span></button>`).join('')}</div>` : '')
+    + (!miniSeries.length && !miniLong.length && !miniLoose.length ? '<div class="empty">No encontré minidramas en español esta vez.</div>' : '')
     + `<div class="acts" style="margin-top:20px"><button class="btn b" type="button" id="miniNext">Ver otros minidramas</button></div>
        <p class="small">Son videos publicados en YouTube por sus canales; REELFLIX los muestra con el reproductor oficial de YouTube y solo los que tienen audio en español. La lista se renueva cada día.</p>`;
   $('#miniNext').onclick = () => loadMini(true);
 }
-$('#miniBox').addEventListener('click', e => {
-  const f = e.target.closest('[data-feed]');
-  if (f) { feedIdx = +f.dataset.feed; go('feed'); return; }
+$('#miniBox').addEventListener('click', async e => {
+  const s = e.target.closest('[data-ser]');
+  if (s) {
+    const g = miniSeries[+s.dataset.ser]; if (!g || s.disabled) return;
+    s.disabled = true; const badge = s.querySelector('i'); const old = badge.textContent; badge.textContent = 'Cargando capítulos…';
+    try {
+      const eps = await loadSeriesEps(g);
+      feedItems = eps.length ? eps : g.eps;
+      feedSeries = g;
+      const pr = miniProg[g.key];
+      feedIdx = pr ? Math.max(0, feedItems.findIndex(x => x.n === pr.n)) : 0;
+      go('feed');
+    } catch (err) { badge.textContent = ytErrMsg(err); setTimeout(() => { badge.textContent = old; }, 4000); return; }
+    finally { s.disabled = false; }
+    badge.textContent = old;
+    return;
+  }
+  const lo = e.target.closest('[data-loose]');
+  if (lo) { feedItems = miniLoose; feedSeries = null; feedIdx = +lo.dataset.loose; go('feed'); return; }
   const l = e.target.closest('[data-mlong]');
   if (l) { const x = miniLong[+l.dataset.mlong]; playTemp(x.title, 'https://www.youtube.com/watch?v=' + x.id); }
 });
@@ -814,23 +924,27 @@ function openFeed(){
   const list = $('#feedList');
   $('#feed').hidden = false;
   document.body.style.overflow = 'hidden';
-  list.innerHTML = miniShorts.map((x, i) => `<div class="slide" data-i="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}">
+  const total = feedItems.length;
+  list.innerHTML = feedItems.map((x, i) => `<div class="slide" data-i="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}">
       <div class="tap"></div><div class="pz">▶</div>
-      <div class="cap">${esc(x.title)}<small>${esc(x.ch)} · ${i + 1} de ${miniShorts.length}</small></div></div>`).join('');
+      <div class="cap">${feedSeries ? `${esc(feedSeries.name)}<small>Capítulo ${x.n} · ${i + 1} de ${total}</small>` : `${esc(x.title)}<small>${esc(x.ch)} · ${i + 1} de ${total}</small>`}</div></div>`).join('')
+    + (feedSeries ? `<div class="slide end"><div class="cap" style="position:static;background:none;text-align:center;padding:24px">Terminaste los capítulos disponibles de ${esc(feedSeries.name)}<small>Busca otra serie en Minidramas</small></div></div>` : '');
   feedActive = -1;
   feedObs && feedObs.disconnect();
-  feedObs = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting && en.intersectionRatio > .6) activate(+en.target.dataset.i); }, {root:list, threshold:[.6]});
+  feedObs = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting && en.intersectionRatio > .6 && en.target.dataset.i) activate(+en.target.dataset.i); }, {root:list, threshold:[.6]});
   for (const sl of list.children) feedObs.observe(sl);
   requestAnimationFrame(() => { list.scrollTop = feedIdx * list.clientHeight; activate(feedIdx); });
 }
 function activate(i){
   if (i === feedActive) return;
   feedActive = i; feedIdx = i;
+  if (feedSeries && feedItems[i]) { miniProg[feedSeries.key] = {n:feedItems[i].n, at:Date.now()}; saveProg(); }
   for (const sl of $('#feedList').children) {
+    if (!sl.dataset.i) continue;
     const on = +sl.dataset.i === i;
     const fr = sl.querySelector('iframe');
     if (on && !fr) {
-      const x = miniShorts[i];
+      const x = feedItems[i];
       const f = document.createElement('iframe');
       f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(x.id)}?autoplay=1&playsinline=1&rel=0&controls=0&modestbranding=1&enablejsapi=1&hl=es&cc_lang_pref=es&origin=${encodeURIComponent(location.origin)}`;
       f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.title = x.title;
@@ -846,7 +960,7 @@ $('#feedList').addEventListener('click', e => {
   const paused = sl.classList.toggle('paused');
   ytCmd(sl, paused ? 'pauseVideo' : 'playVideo');
 });
-function feedMove(d){ const list = $('#feedList'); const n = Math.max(0, Math.min(miniShorts.length - 1, feedActive + d)); list.scrollTo({top:n * list.clientHeight, behavior:'smooth'}); }
+function feedMove(d){ const list = $('#feedList'); const n = Math.max(0, Math.min(list.children.length - 1, feedActive + d)); list.scrollTo({top:n * list.clientHeight, behavior:'smooth'}); }
 $('#feedUp').onclick = () => feedMove(-1);
 $('#feedDown').onclick = () => feedMove(1);
 $('#feedClose').onclick = () => { if (location.hash === '#feed' && history.length > 1) history.back(); else go('mini'); };
@@ -866,6 +980,7 @@ function closeFeed(){
   $('#feed').hidden = true;
   document.body.style.overflow = '';
   feedActive = -1;
+  if (view === 'mini' || location.hash === '#mini') renderMini();
 }
 
 /* ---------- Enlaces que se pueden ver dentro ---------- */
