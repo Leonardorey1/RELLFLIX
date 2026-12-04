@@ -1,8 +1,8 @@
 # REELFLIX — miniseries gratis
 
-App que reúne plataformas gratuitas y legales de miniseries (Tubi, Pluto TV, ViX, Plex,
-Canela.TV, RTVE Play, YouTube, Internet Archive). Los videos de YouTube e Internet Archive
-se ven dentro de la app; las demás plataformas se abren en su app oficial.
+App gratuita y legal de miniseries y minidramas **en español**: catálogo de TMDB con dónde verlas
+gratis en Colombia, capítulos de YouTube y Facebook dentro del propio reproductor de REELFLIX,
+minidramas verticales y un visor para Tubi, Pluto TV, ViX, RTVC Play, Plex y Canela.TV.
 
 - Web: https://leonardorey1.github.io/RELLFLIX/
 - APK para Android: sección **Releases → REELFLIX (APK) → Reelflix.apk**
