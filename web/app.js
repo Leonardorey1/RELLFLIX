@@ -678,6 +678,25 @@ async function findEpisode(d, season, n){
   ytCacheSet(ck, res || {none:true});
   return res;
 }
+/* Busca el capítulo n en YouTube y lo deja listo en la serie guardada */
+async function prepEpisode(d, season, n){
+  const m = await findEpisode(d, season, n);
+  if (!m) return null;
+  let it = byTmdb(d.id);
+  if (!it) { toggleList(d); it = byTmdb(d.id); }
+  const label = (season > 1 ? `Temporada ${season} · ` : '') + `Capítulo ${n}`;
+  if (m.kind === 'pl') {
+    const url = 'https://www.youtube.com/playlist?list=' + m.pl;
+    if (it.url !== url || it.ep !== m.pos) { it.url = url; it.ep = m.pos; it.time = 0; it.dur = 0; }
+    it.epTitle = m.title;
+  } else {
+    const url = 'https://www.youtube.com/watch?v=' + m.id;
+    if (it.url !== url) { it.url = url; it.ep = undefined; it.time = 0; it.dur = 0; }
+    it.epTitle = label + ' · ' + m.title;
+  }
+  save();
+  return it;
+}
 $('#dEps').addEventListener('click', async e => {
   const btn = e.target.closest('[data-epplay]'); if (!btn || !serieData) return;
   const d = serieData, n = +btn.dataset.epplay, season = curSeason;
@@ -690,21 +709,10 @@ $('#dEps').addEventListener('click', async e => {
   }
   btn.disabled = true; const old = btn.textContent; btn.textContent = 'Buscando…'; st.textContent = '';
   try {
-    const m = await findEpisode(d, season, n);
-    if (!m) { st.textContent = ' No encontré este capítulo en español en YouTube.'; return; }
-    let it = byTmdb(d.id);
-    if (!it) { toggleList(d); it = byTmdb(d.id); }
-    const label = (season > 1 ? `Temporada ${season} · ` : '') + `Capítulo ${n}`;
-    if (m.kind === 'pl') {
-      const url = 'https://www.youtube.com/playlist?list=' + m.pl;
-      if (it.url !== url || it.ep !== m.pos) { it.url = url; it.ep = m.pos; it.time = 0; it.dur = 0; }
-      it.epTitle = m.title;
-    } else {
-      const url = 'https://www.youtube.com/watch?v=' + m.id;
-      if (it.url !== url) { it.url = url; it.ep = undefined; it.time = 0; it.dur = 0; }
-      it.epTitle = label + ' · ' + m.title;
-    }
-    save(); play(it.id);
+    const it = await prepEpisode(d, season, n);
+    if (!it) { st.textContent = ' No encontré este capítulo en español en YouTube.'; return; }
+    pendingCtx = {d, season, n, eps:[...$('#dEps').querySelectorAll('[data-epplay]')].map(b => ({n:+b.dataset.epplay, name:(b.closest('.epi').querySelector('b') || {}).textContent || 'Capítulo ' + b.dataset.epplay}))};
+    play(it.id);
   } catch (err) {
     st.textContent = ' ' + ytErrMsg(err);
   } finally { btn.disabled = false; btn.textContent = old; }
@@ -741,6 +749,7 @@ $('#ytSearch').addEventListener('click', e => {
 });
 function playTemp(t, url){
   if (playing) stopPlayer();
+  epCtx = null;
   current = {id:'tmp', t, url};
   if (location.hash === '#ver') show('ver'); else location.hash = 'ver';
 }
@@ -1065,7 +1074,7 @@ function embed(raw){
 }
 
 /* ---------- Reproductor con progreso ---------- */
-let yt = null, tick = null, ytReady = null;
+let yt = null, tick = null, ytReady = null, epCtx = null, pendingCtx = null, curEmbed = null, nextTimer = null;
 function loadYT(){
   return ytReady ||= new Promise((res, rej) => {
     if (window.YT && YT.Player) return res();
@@ -1108,8 +1117,12 @@ function plainFrame(src){
 }
 function startPlayer(it){
   const e = embed(it.url); if (!e) return;
-  playing = true;
+  playing = true; curEmbed = e;
   $('#nowWrap').hidden = false;
+  document.body.style.overflow = 'hidden';
+  hideNextCard(); $('#pEps').hidden = true;
+  $('#nowWrap').classList.toggle('noapi', e.kind !== 'YouTube');
+  setPlayIcon(true); updateNav();
   $('#nowTitle').textContent = it.t;
   $('#nowEp').textContent = epText(it);
   $('#extLink').href = it.url;
@@ -1121,9 +1134,14 @@ function startPlayer(it){
     if (current !== it || !playing) return;
     const div = document.createElement('div');
     $('#playerBox').replaceChildren(div);
-    const vars = {autoplay:1, playsinline:1, rel:0, hl:'es', cc_lang_pref:'es', start:Math.floor(it.time > 5 ? it.time - 3 : 0)};
+    const vars = {autoplay:1, playsinline:1, rel:0, fs:0, iv_load_policy:3, hl:'es', cc_lang_pref:'es', start:Math.floor(it.time > 5 ? it.time - 3 : 0)};
     const opts = {host:'https://www.youtube-nocookie.com', playerVars:vars,
-      events:{onStateChange: ev => { if (ev.data === 0) { current.time = 0; save(); } track(); },
+      events:{onReady: updateNav,
+        onStateChange: ev => {
+          setPlayIcon(ev.data === 1 || ev.data === 3);
+          if (ev.data === 0) { current.time = 0; save(); if (!e.list) endOfEpisode(); }
+          track(); updateNav();
+        },
         onError: ev => {
           if ([100, 101, 150].includes(ev.data) && e.list) {
             $('#nowEp').textContent = 'Este capítulo no se puede ver aquí (su dueño lo bloqueó). Pasando al siguiente…';
@@ -1138,6 +1156,10 @@ function startPlayer(it){
 }
 function stopPlayer(){
   if (!playing) return;
+  hideNextCard(); $('#pEps').hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  try { screen.orientation.unlock(); } catch {}
+  document.body.style.overflow = '';
   track();
   clearInterval(tick); tick = null;
   try { yt && yt.destroy(); } catch {}
@@ -1147,6 +1169,7 @@ function stopPlayer(){
 }
 function play(id){
   const it = byId(id); if (!it) return;
+  epCtx = pendingCtx; pendingCtx = null;
   if (!it.url || !embed(it.url)) {
     if (it.tmdb) { go('serie-' + it.tmdb); return; }
     const a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; a.click();
@@ -1156,6 +1179,108 @@ function play(id){
   current = it;
   if (location.hash === '#ver') show('ver'); else location.hash = 'ver';
 }
+/* ---------- Controles del reproductor ---------- */
+function setPlayIcon(on){ const b = $('#pPlay'); b.textContent = on ? '❚❚' : '▶'; b.setAttribute('aria-label', on ? 'Pausar' : 'Reproducir'); }
+const plItems = () => {
+  if (!curEmbed || !curEmbed.list) return null;
+  return (ytState && ytState.sel === curEmbed.list && ytState.items) || ytCacheGet('pl-' + curEmbed.list) || null;
+};
+function nextOfCtx(){
+  if (!epCtx) return null;
+  const i = epCtx.eps.findIndex(x => x.n === epCtx.n);
+  return i >= 0 ? epCtx.eps[i + 1] || null : null;
+}
+function updateNav(){
+  const isPl = !!(curEmbed && curEmbed.list);
+  let hasNext = false;
+  if (isPl) { try { const pl = yt && yt.getPlaylist && yt.getPlaylist(); hasNext = !pl || yt.getPlaylistIndex() < pl.length - 1; } catch { hasNext = true; } }
+  else hasNext = !!nextOfCtx();
+  $('#pNextBtn').disabled = !hasNext;
+  $('#pEpsBtn').disabled = !(isPl || (epCtx && epCtx.eps.length));
+}
+/* Cambia de capítulo sin salir del reproductor */
+function restart(it, ctx){
+  clearInterval(tick); tick = null;
+  try { yt && yt.destroy(); } catch {}
+  yt = null; playing = false; current = it; epCtx = ctx;
+  startPlayer(it);
+}
+async function playCtxEp(n){
+  const c = epCtx; if (!c) return;
+  hideNextCard(); $('#pEps').hidden = true;
+  clearInterval(tick); tick = null;   // que el tiempo del capítulo anterior no pase al nuevo
+  $('#nowEp').textContent = `Buscando el capítulo ${n}…`;
+  try {
+    const it = await prepEpisode(c.d, c.season, n);
+    if (!it) { $('#nowEp').textContent = `No encontré el capítulo ${n} en español en YouTube.`; return; }
+    restart(it, {...c, n});
+  } catch (err) { $('#nowEp').textContent = ytErrMsg(err); }
+}
+function nextEpisode(){
+  if (curEmbed && curEmbed.list) { try { yt.nextVideo(); } catch {} return; }
+  const nx = nextOfCtx(); if (nx) playCtxEp(nx.n);
+}
+/* Al terminar un capítulo: cuenta regresiva hacia el siguiente */
+function endOfEpisode(){
+  const nx = nextOfCtx(); if (!nx) return;
+  let left = 8;
+  const box = $('#pNext');
+  $('#playerBox').style.visibility = 'hidden';
+  box.hidden = false;
+  const draw = () => { box.innerHTML = `<div><small>Siguiente capítulo en ${left} s</small><b>${esc(nx.name)}</b><small></small>
+    <div class="acts"><button class="btn p" type="button" data-nx="go">▶ Ver ahora</button><button class="btn b" type="button" data-nx="no">Cancelar</button></div></div>`; };
+  draw();
+  nextTimer = setInterval(() => { left--; if (left <= 0) { hideNextCard(); playCtxEp(nx.n); } else draw(); }, 1000);
+}
+function hideNextCard(){ clearInterval(nextTimer); nextTimer = null; $('#pNext').hidden = true; $('#pNext').innerHTML = ''; $('#playerBox').style.visibility = ''; }
+$('#pNext').addEventListener('click', e => {
+  const b = e.target.closest('[data-nx]'); if (!b) return;
+  const nx = nextOfCtx(); hideNextCard();
+  if (b.dataset.nx === 'go' && nx) playCtxEp(nx.n);
+});
+function openEps(){
+  const box = $('#pEpsList');
+  let html = '';
+  if (curEmbed && curEmbed.list) {
+    let cur = -1; try { cur = yt.getPlaylistIndex(); } catch {}
+    const items = plItems();
+    html = items && items.length
+      ? items.map(x => `<button class="pep${x.pos === cur ? ' on' : ''}" type="button" data-pep="${x.pos}"><div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div><span><b>${x.pos + 1}.</b> ${esc(x.title)}</span></button>`).join('')
+      : '<div class="empty">Usa los botones de siguiente y anterior para cambiar de capítulo.</div>';
+  } else if (epCtx) {
+    html = epCtx.eps.map(x => `<button class="pep${x.n === epCtx.n ? ' on' : ''}" type="button" data-pen="${x.n}"><span><b>${esc(x.name)}</b></span></button>`).join('');
+  }
+  box.innerHTML = html;
+  $('#pEps').hidden = false;
+  const on = box.querySelector('.on'); on && on.scrollIntoView({block:'center'});
+}
+$('#pEpsList').addEventListener('click', e => {
+  const a = e.target.closest('[data-pep]'), b = e.target.closest('[data-pen]');
+  if (a) { $('#pEps').hidden = true; try { yt.playVideoAt(+a.dataset.pep); } catch {} }
+  if (b) playCtxEp(+b.dataset.pen);
+});
+$('#pEpsClose').addEventListener('click', () => { $('#pEps').hidden = true; });
+$('#pBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-pc]'); if (!b || b.disabled) return;
+  const c = b.dataset.pc;
+  if (c === 'eps') return openEps();
+  if (c === 'next') return nextEpisode();
+  if (!yt || !yt.getCurrentTime) return;
+  try {
+    const t = yt.getCurrentTime();
+    if (c === 'back10') yt.seekTo(Math.max(0, t - 10), true);
+    if (c === 'fwd10') yt.seekTo(t + 10, true);
+    if (c === 'toggle') { if (yt.getPlayerState() === 1) { yt.pauseVideo(); setPlayIcon(false); } else { yt.playVideo(); setPlayIcon(true); } }
+  } catch {}
+});
+$('#pFull').addEventListener('click', async () => {
+  const w = $('#nowWrap');
+  try {
+    if (document.fullscreenElement) { await document.exitFullscreen(); try { screen.orientation.unlock(); } catch {} return; }
+    await (w.requestFullscreen ? w.requestFullscreen() : w.webkitRequestFullscreen());
+    await screen.orientation.lock('landscape');
+  } catch {}
+});
 $('#close').addEventListener('click', () => { if (location.hash === '#ver' && history.length > 1) history.back(); else go('lista'); });
 
 /* ---------- Mi lista (vista) ---------- */

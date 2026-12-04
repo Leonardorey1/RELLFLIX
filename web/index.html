@@ -205,6 +205,45 @@ input::placeholder{color:#6f86b3}
 .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
 .watching>h1,.watching>.lead{display:none}
 
+/* Reproductor a pantalla completa, estilo plataforma de streaming */
+#nowWrap{position:fixed;inset:0;z-index:80;background:#000;color:#fff;display:flex;flex-direction:column}
+#nowWrap[hidden]{display:none}
+.ptop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 6px}
+.pinfo{flex:1;min-width:0}
+.pinfo b,.pinfo small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinfo b{font-size:16px}.pinfo small{color:#b9c8e6;font-size:13px;margin-top:2px}
+.pbtn{background:none;border:0;color:#fff;font:700 15px Inter,system-ui,sans-serif;min-width:44px;height:44px;border-radius:22px;padding:0 12px;cursor:pointer;white-space:nowrap}
+.pbtn:active,.pbtn:hover{background:rgba(255,255,255,.12)}
+.pbtn[disabled]{opacity:.3;cursor:default}
+.pbtn.big{font-size:20px;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.14)}
+.pstage{flex:1;min-height:0;display:grid;place-items:center;position:relative}
+#nowWrap .player{width:min(100%,calc((100dvh - 200px) * 16 / 9));aspect-ratio:16/9;border-radius:0;box-shadow:none}
+.pbar{display:flex;justify-content:center;align-items:center;gap:4px;padding:8px}
+.noapi .api{display:none}
+.pfoot{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:0;padding:0 12px calc(12px + env(safe-area-inset-bottom));font-size:13px;color:#8fa3c8}
+.pnext{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px}
+.pnext small{display:block;color:#b9c8e6;margin:6px 0 16px}
+.pnext b{font-size:20px}
+.pnext .acts{justify-content:center}
+.peps{position:absolute;inset:auto 0 0;max-height:70%;overflow-y:auto;background:var(--bg2);border-radius:16px 16px 0 0;z-index:3;padding-bottom:env(safe-area-inset-bottom)}
+.pepsh{display:flex;justify-content:space-between;align-items:center;padding:10px 10px 10px 16px;position:sticky;top:0;background:var(--bg2)}
+.pep{display:flex;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--ink);padding:10px 16px;font:500 14px Inter,system-ui,sans-serif;cursor:pointer;align-items:center}
+.pep .th{flex:0 0 96px;aspect-ratio:16/9;border-radius:6px;background:var(--card) center/cover}
+.pep.on{background:rgba(31,107,255,.18)}.pep.on b{color:var(--sky)}
+@media (orientation:landscape){
+  .prot{display:none}
+  #nowWrap{display:grid;grid-template-columns:minmax(64px,1fr) auto minmax(64px,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .ptop{grid-column:1;grid-row:1 / 3;flex-direction:column;align-items:stretch;padding:calc(8px + env(safe-area-inset-top)) 6px 8px calc(6px + env(safe-area-inset-left));min-width:0}
+  .ptop .pinfo{flex:none;order:2}.pinfo b,.pinfo small{white-space:normal}.pinfo b{font-size:13px}.pinfo small{font-size:11px}
+  #pFull{order:3;margin-top:auto}
+  .pstage{grid-column:2;grid-row:1 / 3}
+  #nowWrap .player{width:min(calc(100dvh * 16 / 9),calc(100vw - 140px))}
+  .pbar{grid-column:3;grid-row:1;flex-direction:column;justify-content:center;padding:6px calc(6px + env(safe-area-inset-right)) 6px 6px}
+  .pbar .lbl{display:none}
+  .pfoot{grid-column:3;grid-row:2;padding:0 6px 8px;font-size:11px}
+  .peps{inset:0 0 0 auto;width:min(420px,60vw);max-height:none;border-radius:16px 0 0 16px}
+}
+
 /* Mi lista */
 form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
@@ -402,11 +441,27 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <h1>Mi lista</h1>
   <p class="lead">Guarda series desde su ficha, o pega un enlace de YouTube o Facebook (un video o una lista con todos los capítulos) y se reproduce aquí.</p>
   <div id="nowWrap" hidden>
-    <div class="player" id="playerBox"></div>
-    <div class="now">
-      <div><b id="nowTitle"></b><br><small id="nowEp" class="lead"></small></div>
-      <div class="acts"><a class="ytlink" id="extLink" target="_blank" rel="noopener">¿No carga? Ábrelo en su app ↗</a>
-      <button class="btn b sm" id="close" type="button">Cerrar</button></div>
+    <div class="ptop">
+      <button class="pbtn" id="close" type="button" aria-label="Volver">←</button>
+      <div class="pinfo"><b id="nowTitle"></b><small id="nowEp"></small></div>
+      <button class="pbtn" id="pFull" type="button" aria-label="Pantalla completa">⛶</button>
+    </div>
+    <div class="pstage">
+      <div class="player" id="playerBox"></div>
+      <div class="pnext" id="pNext" hidden></div>
+    </div>
+    <div class="pbar" id="pBar">
+      <button class="pbtn api" type="button" data-pc="back10" aria-label="Retroceder 10 segundos">↺<span class="lbl"> 10</span></button>
+      <button class="pbtn api big" type="button" data-pc="toggle" id="pPlay" aria-label="Pausar">❚❚</button>
+      <button class="pbtn api" type="button" data-pc="fwd10" aria-label="Adelantar 10 segundos"><span class="lbl">10 </span>↻</button>
+      <button class="pbtn" type="button" data-pc="eps" id="pEpsBtn" aria-label="Capítulos">☰<span class="lbl"> Capítulos</span></button>
+      <button class="pbtn" type="button" data-pc="next" id="pNextBtn" aria-label="Siguiente capítulo">⏭<span class="lbl"> Siguiente</span></button>
+    </div>
+    <p class="pfoot"><span class="prot">↻ Gira el celular para verlo en grande</span>
+      <a class="ytlink" id="extLink" target="_blank" rel="noopener">¿No carga? Ábrelo en su app ↗</a></p>
+    <div class="peps" id="pEps" hidden>
+      <div class="pepsh"><b>Capítulos</b><button class="pbtn" id="pEpsClose" type="button" aria-label="Cerrar">✕</button></div>
+      <div id="pEpsList"></div>
     </div>
   </div>
   <form class="add" id="af">
@@ -433,7 +488,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
       <div class="acts"><button class="btn p sm" id="bkLoad" type="button">Restaurar lista</button></div>
     </div>
   </div>
-  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 14</p>
+  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 15</p>
 </section>
 
 <nav class="tabs" aria-label="Navegación">
@@ -443,9 +498,9 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <button data-v="lista" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
 </nav>
 
-<script src="config.js?v=14"></script>
-<script src="propias.js?v=14"></script>
-<script src="wallet.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="config.js?v=15"></script>
+<script src="propias.js?v=15"></script>
+<script src="wallet.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
