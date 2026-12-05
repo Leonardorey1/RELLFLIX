@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REELFLIX · Diagnóstico</title>
+<style>
+body{margin:0;background:#040a17;color:#eef4ff;font:15px/1.45 system-ui,sans-serif;padding:20px}
+h1{font-size:22px;margin:0 0 6px}p{color:#9fb3d9;margin:0 0 16px}
+.r{background:#0a1630;border:1px solid #1b3263;border-radius:12px;padding:12px 14px;margin:10px 0}
+.r b{display:block}.r small{color:#9fb3d9;word-break:break-word}
+.ok{border-color:#3ddc97}.ok b::before{content:"✅ "}.bad{border-color:#ff5d6c}.bad b::before{content:"❌ "}.wait b::before{content:"⏳ "}
+</style>
+</head>
+<body>
+<h1>Diagnóstico de REELFLIX</h1>
+<p>Toma una captura de esta pantalla cuando terminen las pruebas.</p>
+<div id="out"></div>
+<script src="config.js?d=1"></script>
+<script>
+const S = String(window.REELFLIX_SERVER || '').replace(/\/+$/, '');
+const out = document.getElementById('out');
+function row(name){ const d = document.createElement('div'); d.className = 'r wait'; d.innerHTML = `<b>${name}</b><small>Probando…</small>`; out.appendChild(d); return d; }
+function set(d, ok, msg){ d.className = 'r ' + (ok ? 'ok' : 'bad'); d.querySelector('small').textContent = msg; }
+async function test(name, url, check){
+  const d = row(name);
+  const t0 = performance.now();
+  try {
+    const r = await fetch(url, {cache:'no-store'});
+    const txt = await r.text();
+    let j = null; try { j = JSON.parse(txt); } catch {}
+    const ms = Math.round(performance.now() - t0);
+    const res = check(r, j, txt);
+    set(d, res.ok, res.msg + ` (${r.status}, ${ms} ms)`);
+  } catch (e) { set(d, false, 'No hubo respuesta: ' + (e && e.message || e) + '. Puede ser la conexión, un bloqueo del operador o del navegador.'); }
+}
+(async () => {
+  const info = row('Este teléfono');
+  set(info, true, `${navigator.userAgent.slice(0, 160)} · versión con servidor: ${S ? 'sí' : 'NO'}`);
+  if (!S) return;
+  await test('Servidor encendido', S + '/estado', (r, j) => j && j.ok
+    ? {ok: j.tmdb && j.youtube, msg: `TMDB ${j.tmdb ? 'sí' : 'NO'} · YouTube ${j.youtube ? 'sí' : 'NO'} · caché ${j.cache ? 'sí' : 'no'}`}
+    : {ok:false, msg:'Respuesta inesperada del servidor'});
+  await test('Catálogo de series (TMDB)', S + '/tmdb/discover/tv?language=es-MX&with_original_language=es&page=1', (r, j) => r.ok && j && j.results
+    ? {ok:true, msg:`Llegaron ${j.results.length} series`}
+    : {ok:false, msg: r.status === 401 ? 'TMDB rechazó la clave TMDB_KEY: revísala en Cloudflare' : r.status === 403 ? 'El servidor rechazó el origen' : 'Error: ' + JSON.stringify(j || '').slice(0, 160)});
+  await test('YouTube', S + '/yt/videos?part=snippet&id=jNQXAC9IVRw', (r, j) => r.ok && j && j.items
+    ? {ok:true, msg:'YouTube responde bien'}
+    : {ok:false, msg:'YouTube rechazó la clave YT_KEY: ' + JSON.stringify((j && j.error && (j.error.errors || j.error.message)) || j || '').slice(0, 200)});
+  const im = row('Imágenes de TMDB');
+  const img = new Image();
+  img.onload = () => set(im, true, 'Las imágenes cargan');
+  img.onerror = () => set(im, false, 'No cargan las imágenes de image.tmdb.org');
+  img.src = 'https://image.tmdb.org/t/p/w92/wwemzKWzjKYJFfCeiB57q3r4Bcm.png';
+})();
+</script>
+</body>
+</html>
