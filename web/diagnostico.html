@@ -47,6 +47,36 @@ async function test(name, url, check){
   await test('YouTube', S + '/yt/videos?part=snippet&id=jNQXAC9IVRw', (r, j) => r.ok && j && j.items
     ? {ok:true, msg:'YouTube responde bien'}
     : {ok:false, msg:'YouTube rechazó la clave YT_KEY: ' + JSON.stringify((j && j.error && (j.error.errors || j.error.message)) || j || '').slice(0, 200)});
+  // Búsqueda real, como la de Minidramas
+  const sr = row('Búsqueda de minidramas en YouTube');
+  try {
+    const q = new URLSearchParams({part:'snippet', type:'video', videoEmbeddable:'true', videoDuration:'short', q:'minidrama en español capitulo', maxResults:'25', regionCode:'CO', relevanceLanguage:'es', safeSearch:'moderate'});
+    const r = await fetch(S + '/yt/search?' + q, {cache:'no-store'}); const j = await r.json();
+    if (!r.ok || !j.items) set(sr, false, 'Error en la búsqueda: ' + JSON.stringify((j.error && (j.error.errors || j.error.message)) || j).slice(0, 200) + ` (${r.status})`);
+    else {
+      const ids = j.items.map(i => i.id && i.id.videoId).filter(Boolean);
+      const v = ids.length ? await (await fetch(S + '/yt/videos?part=snippet&id=' + ids.join(','), {cache:'no-store'})).json() : {items:[]};
+      const es = (v.items || []).filter(x => /^es/i.test((x.snippet && x.snippet.defaultAudioLanguage) || '')).length;
+      const sinDato = (v.items || []).filter(x => !(x.snippet && x.snippet.defaultAudioLanguage)).length;
+      set(sr, ids.length > 0, `Encontró ${ids.length} videos · ${es} con audio en español · ${sinDato} sin dato de idioma`);
+    }
+  } catch (e) { set(sr, false, 'No hubo respuesta: ' + (e && e.message || e)); }
+
+  // Reproductor de YouTube dentro de la página
+  const pr = row('Reproductor de YouTube');
+  const box = document.createElement('div'); box.id = 'ytp';
+  box.style.cssText = 'aspect-ratio:16/9;margin-top:10px;background:#000;border-radius:8px;overflow:hidden';
+  pr.appendChild(box);
+  const to = setTimeout(() => set(pr, false, 'El reproductor de YouTube no cargó en 10 s. El navegador o un bloqueador (por ejemplo, los escudos de Brave) lo está bloqueando.'), 10000);
+  window.onYouTubeIframeAPIReady = () => {
+    new YT.Player('ytp', {host:'https://www.youtube-nocookie.com', videoId:'jNQXAC9IVRw', playerVars:{playsinline:1, rel:0, hl:'es'},
+      events:{onReady: () => { clearTimeout(to); set(pr, true, 'El reproductor cargó. Toca ▶ en el video para confirmar que se ve.'); },
+              onError: ev => { clearTimeout(to); set(pr, false, 'El reproductor dio el error ' + ev.data); }}});
+  };
+  const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
+  sc.onerror = () => { clearTimeout(to); set(pr, false, 'No se pudo descargar el reproductor de YouTube: el navegador o un bloqueador lo impide.'); };
+  document.head.appendChild(sc);
+
   const im = row('Imágenes de TMDB');
   const img = new Image();
   img.onload = () => set(im, true, 'Las imágenes cargan');
