@@ -967,6 +967,7 @@ function openFeed(){
   feedObs = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting && en.intersectionRatio > .6 && en.target.dataset.i) activate(+en.target.dataset.i); }, {root:list, threshold:[.6]});
   for (const sl of list.children) feedObs.observe(sl);
   requestAnimationFrame(() => { list.scrollTop = feedIdx * list.clientHeight; activate(feedIdx); });
+  if (!(feedSeries && feedSeries.own)) loadYT().catch(() => { if (!$('#feed').hidden) toast(BLOCK_MSG()); });
 }
 function activate(i){
   if (i === feedActive) return;
@@ -1076,13 +1077,13 @@ function embed(raw){
 }
 
 /* ---------- Reproductor con progreso ---------- */
-let yt = null, tick = null, ytReady = null, epCtx = null, pendingCtx = null, curEmbed = null, nextTimer = null, watchdog = null;
+let yt = null, tick = null, ytReady = null, epCtx = null, pendingCtx = null, curEmbed = null, nextTimer = null, watchdog = null, fallbackSrc = '';
 function toast(t){
   const el = document.createElement('div'); el.className = 'wtoast'; el.textContent = t;
   document.body.appendChild(el); setTimeout(() => el.remove(), 4500);
 }
 /* Mensaje claro cuando un video no se puede ver */
-function playerProblem(kind){
+function playerProblem(kind, canForce){
   const box = $('#pNext'), nx = nextOfCtx();
   const brave = !!navigator.brave;
   const msg = kind === 'owner'
@@ -1094,8 +1095,12 @@ function playerProblem(kind){
   box.hidden = false;
   box.innerHTML = `<div><b>${esc(msg[0])}</b><small>${esc(msg[1])}</small><div class="acts">
     ${nx ? `<button class="btn p" type="button" data-nx="go">Ver el capítulo ${nx.n}</button>` : ''}
-    <button class="btn b" type="button" data-nx="retry">Reintentar</button></div></div>`;
+    <button class="btn b" type="button" data-nx="retry">Reintentar</button>
+    ${canForce ? '<button class="btn b" type="button" data-nx="force">Intentar de todos modos</button>' : ''}</div></div>`;
 }
+const BLOCK_MSG = () => navigator.brave
+  ? 'Brave está bloqueando los videos de YouTube. Toca el león 🦁 de arriba y desactiva los escudos para este sitio, o abre REELFLIX en Chrome.'
+  : 'Tu navegador está bloqueando los videos de YouTube. Abre REELFLIX en Chrome o en la app.';
 function loadYT(){
   return ytReady ||= new Promise((res, rej) => {
     if (window.YT && YT.Player) return res();
@@ -1190,9 +1195,9 @@ function startPlayer(it){
     // Si no carga el control de YouTube, se intenta el video simple y se explica el problema si tampoco carga
     if (current !== it || !playing) return;
     ok = true; clearTimeout(watchdog);
-    plainFrame(e.src + (e.src.includes('?') ? '&' : '?') + 'start=' + Math.floor(it.time || 0) + (e.list && it.ep ? '&index=' + it.ep : ''));
     $('#nowWrap').classList.add('noapi');
-    $('#nowEp').textContent = navigator.brave ? 'Si no ves el video, desactiva los escudos de Brave (🦁) para este sitio.' : 'Si no ves el video, ábrelo en Chrome o en la app de REELFLIX.';
+    fallbackSrc = e.src + (e.src.includes('?') ? '&' : '?') + 'start=' + Math.floor(it.time || 0) + (e.list && it.ep ? '&index=' + it.ep : '');
+    playerProblem('blocked', true);
   });
 }
 function stopPlayer(){
@@ -1280,6 +1285,7 @@ $('#pNext').addEventListener('click', e => {
   const nx = nextOfCtx(); hideNextCard();
   if (b.dataset.nx === 'go' && nx) playCtxEp(nx.n);
   if (b.dataset.nx === 'retry' && current) { ytReady = null; restart(current, epCtx); }
+  if (b.dataset.nx === 'force' && fallbackSrc) plainFrame(fallbackSrc);
 });
 function openEps(){
   const box = $('#pEpsList');
