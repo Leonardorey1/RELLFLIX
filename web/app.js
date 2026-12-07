@@ -672,8 +672,8 @@ async function findEpisode(d, season, n){
   if (cands.length) {
     const v = await ytApi('videos', {part:'snippet', id:cands.slice(0, 5).map(x => x.id).join(',')});
     const audio = Object.fromEntries((v.items || []).map(x => [x.id, (x.snippet && x.snippet.defaultAudioLanguage) || '']));
-    const best = cands.slice(0, 5).find(x => !audio[x.id] || /^es/i.test(audio[x.id]));
-    if (best) res = {kind:'video', id:best.id, title:best.title};
+    const good = cands.slice(0, 5).filter(x => !audio[x.id] || /^es/i.test(audio[x.id]));
+    if (good.length) res = {kind:'video', id:good[0].id, title:good[0].title, alts:good.slice(1).map(x => ({id:x.id, title:x.title}))};
   }
   ytCacheSet(ck, res || {none:true});
   return res;
@@ -693,6 +693,8 @@ async function prepEpisode(d, season, n){
     const url = 'https://www.youtube.com/watch?v=' + m.id;
     if (it.url !== url) { it.url = url; it.ep = undefined; it.time = 0; it.dur = 0; }
     it.epTitle = label + ' · ' + m.title;
+    it.label = label;
+    it.alts = (m.alts || []).slice();   // otras copias por si el dueño bloquea esta
   }
   save();
   return it;
@@ -710,11 +712,11 @@ $('#dEps').addEventListener('click', async e => {
   btn.disabled = true; const old = btn.textContent; btn.textContent = 'Buscando…'; st.textContent = '';
   try {
     const it = await prepEpisode(d, season, n);
-    if (!it) { st.textContent = ' No encontré este capítulo en español en YouTube.'; return; }
+    if (!it) { st.textContent = ' No encontré este capítulo en español en YouTube.'; toast(`No encontré el capítulo ${n} en español en YouTube. Prueba con otro capítulo o con “Buscar capítulos en YouTube”.`); return; }
     pendingCtx = {d, season, n, eps:[...$('#dEps').querySelectorAll('[data-epplay]')].map(b => ({n:+b.dataset.epplay, name:(b.closest('.epi').querySelector('b') || {}).textContent || 'Capítulo ' + b.dataset.epplay}))};
     play(it.id);
   } catch (err) {
-    st.textContent = ' ' + ytErrMsg(err);
+    st.textContent = ' ' + ytErrMsg(err); toast(ytErrMsg(err));
   } finally { btn.disabled = false; btn.textContent = old; }
 });
 
@@ -1074,7 +1076,26 @@ function embed(raw){
 }
 
 /* ---------- Reproductor con progreso ---------- */
-let yt = null, tick = null, ytReady = null, epCtx = null, pendingCtx = null, curEmbed = null, nextTimer = null;
+let yt = null, tick = null, ytReady = null, epCtx = null, pendingCtx = null, curEmbed = null, nextTimer = null, watchdog = null;
+function toast(t){
+  const el = document.createElement('div'); el.className = 'wtoast'; el.textContent = t;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 4500);
+}
+/* Mensaje claro cuando un video no se puede ver */
+function playerProblem(kind){
+  const box = $('#pNext'), nx = nextOfCtx();
+  const brave = !!navigator.brave;
+  const msg = kind === 'owner'
+    ? ['Este capítulo no se puede ver aquí', 'Quien lo subió a YouTube no permite verlo fuera de YouTube.']
+    : ['El video no cargó', brave
+        ? 'Estás usando Brave y sus escudos bloquean el reproductor. Toca el león 🦁 de arriba y desactiva los escudos para este sitio, o abre REELFLIX en Chrome o en la app.'
+        : 'Tu navegador o tu conexión están bloqueando el reproductor de YouTube. Prueba abrir REELFLIX en Chrome o en la app, o revisa tu internet.'];
+  $('#playerBox').style.visibility = 'hidden';
+  box.hidden = false;
+  box.innerHTML = `<div><b>${esc(msg[0])}</b><small>${esc(msg[1])}</small><div class="acts">
+    ${nx ? `<button class="btn p" type="button" data-nx="go">Ver el capítulo ${nx.n}</button>` : ''}
+    <button class="btn b" type="button" data-nx="retry">Reintentar</button></div></div>`;
+}
 function loadYT(){
   return ytReady ||= new Promise((res, rej) => {
     if (window.YT && YT.Player) return res();
@@ -1130,14 +1151,18 @@ function startPlayer(it){
   it.seen = Date.now(); save();
   if (e.kind === 'Facebook') { plainFrame(e.src + '&width=' + Math.max(320, Math.round($('#playerBox').clientWidth || 640))); return; }
   if (e.kind !== 'YouTube') { plainFrame(e.src); return; }
+  let ok = false;
+  clearTimeout(watchdog);
+  watchdog = setTimeout(() => { if (current === it && playing && !ok) playerProblem('blocked'); }, 20000);
   loadYT().then(() => {
     if (current !== it || !playing) return;
     const div = document.createElement('div');
     $('#playerBox').replaceChildren(div);
     const vars = {autoplay:1, playsinline:1, rel:0, fs:0, iv_load_policy:3, hl:'es', cc_lang_pref:'es', start:Math.floor(it.time > 5 ? it.time - 3 : 0)};
     const opts = {host:'https://www.youtube-nocookie.com', playerVars:vars,
-      events:{onReady: updateNav,
+      events:{onReady: () => { ok = true; updateNav(); },
         onStateChange: ev => {
+          ok = true;
           setPlayIcon(ev.data === 1 || ev.data === 3);
           if (ev.data === 0) { current.time = 0; save(); if (!e.list) endOfEpisode(); }
           track(); updateNav();
@@ -1146,16 +1171,33 @@ function startPlayer(it){
           if ([100, 101, 150].includes(ev.data) && e.list) {
             $('#nowEp').textContent = 'Este capítulo no se puede ver aquí (su dueño lo bloqueó). Pasando al siguiente…';
             setTimeout(() => { try { yt.nextVideo(); } catch {} }, 2500);
-          } else $('#nowEp').textContent = 'Su dueño no permite ver este video fuera de YouTube. Prueba con otro capítulo.';
+          } else {
+            ok = true;
+            const alt = it.alts && it.alts.shift();
+            if (alt) {   // probar otra copia del mismo capítulo
+              it.url = 'https://www.youtube.com/watch?v=' + alt.id;
+              it.epTitle = (it.label ? it.label + ' · ' : '') + alt.title; it.time = 0; save();
+              $('#nowEp').textContent = 'Esta copia está bloqueada por su dueño. Probando otra…';
+              setTimeout(() => { if (current === it) restart(it, epCtx); }, 1200);
+            } else playerProblem('owner');
+          }
         }}};
     if (e.list) { vars.listType = 'playlist'; vars.list = e.list; vars.index = it.ep || 0; if (e.id && it.ep == null) opts.videoId = e.id; }
     else opts.videoId = e.id;
     yt = new YT.Player(div, opts);
     clearInterval(tick); tick = setInterval(track, 5000);
-  }).catch(() => { if (current === it && playing) plainFrame(e.src + (e.src.includes('?') ? '&' : '?') + 'start=' + Math.floor(it.time || 0) + (e.list && it.ep ? '&index=' + it.ep : '')); });
+  }).catch(() => {
+    // Si no carga el control de YouTube, se intenta el video simple y se explica el problema si tampoco carga
+    if (current !== it || !playing) return;
+    ok = true; clearTimeout(watchdog);
+    plainFrame(e.src + (e.src.includes('?') ? '&' : '?') + 'start=' + Math.floor(it.time || 0) + (e.list && it.ep ? '&index=' + it.ep : ''));
+    $('#nowWrap').classList.add('noapi');
+    $('#nowEp').textContent = navigator.brave ? 'Si no ves el video, desactiva los escudos de Brave (🦁) para este sitio.' : 'Si no ves el video, ábrelo en Chrome o en la app de REELFLIX.';
+  });
 }
 function stopPlayer(){
   if (!playing) return;
+  clearTimeout(watchdog);
   hideNextCard(); $('#pEps').hidden = true;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   try { screen.orientation.unlock(); } catch {}
@@ -1237,6 +1279,7 @@ $('#pNext').addEventListener('click', e => {
   const b = e.target.closest('[data-nx]'); if (!b) return;
   const nx = nextOfCtx(); hideNextCard();
   if (b.dataset.nx === 'go' && nx) playCtxEp(nx.n);
+  if (b.dataset.nx === 'retry' && current) { ytReady = null; restart(current, epCtx); }
 });
 function openEps(){
   const box = $('#pEpsList');
