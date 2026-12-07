@@ -41,3 +41,8 @@ El APK se firma con una clave de prueba que GitHub genera en cada compilación. 
 YouTube como **variables secretas** (`TMDB_KEY`, `YT_KEY`) y responde a la app. Solo acepta pedidos
 desde `leonardorey1.github.io`. Con un espacio KV llamado `CACHE` comparte resultados entre todos los
 usuarios y gasta mucha menos cuota de YouTube. Su dirección se pone en `web/config.js`.
+
+## Compartir y diagnóstico
+
+- `web/reelflix-qr.png` — código QR que abre la app.
+- `web/diagnostico.html` — revisa servidor, catálogo, YouTube y reproductor en el teléfono de quien lo abra.
