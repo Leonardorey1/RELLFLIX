@@ -19,18 +19,32 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
+      # GitHub a veces tarda en registrar el paquete de la web: si falla, espera y reintenta.
+      - id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 45
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        run: sleep 90
       - id: deploy
+        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
   apk:
     # El APK solo se recompila si cambia algo dentro de android/ (o si lo pides a mano).
+    # Cambiar este archivo ya no lo recompila, para no obligar a reinstalar la app.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +54,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || \
              ! git rev-parse HEAD~1 >/dev/null 2>&1 || \
-             git diff --name-only HEAD~1 HEAD | grep -qE '^(android/|\.github/)'; then
+             git diff --name-only HEAD~1 HEAD | grep -qE '^android/'; then
             echo "compilar=si" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.cambios.outputs.compilar == 'si'

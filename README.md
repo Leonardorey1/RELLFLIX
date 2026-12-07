@@ -12,7 +12,7 @@ minidramas verticales y un visor para Tubi, Pluto TV, ViX, RTVC Play, Plex y Can
 - `web/` — la app (lo que ves). **Para actualizar la app, cambia estos archivos.**
 - `android/` — el APK: un "marco" que abre la web. Casi nunca hay que tocarlo.
 - `.github/workflows/publicar.yml` — en cada cambio publica la web en GitHub Pages
-  y, si cambió `android/`, compila un APK nuevo y lo deja en *Releases*.
+  y, si cambió `android/`, compila un APK nuevo y lo deja en *Releases*. Si GitHub falla al publicar, reintenta solo.
 
 ## Actualizar
 
