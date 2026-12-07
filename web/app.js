@@ -1419,6 +1419,57 @@ $('#bkLoad').addEventListener('click', () => {
   $('#msg').scrollIntoView({block:'center'});
 });
 
+/* ---------- Instalar la app (PWA) ---------- */
+{
+  const UA = navigator.userAgent;
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|TikTok|Snapchat/i.test(UA);
+  const NOKEY = 'reelflix-install-no';
+  let prompt = null;
+  const snoozed = () => { try { return Date.now() - (+localStorage.getItem(NOKEY) || 0) < 7 * 864e5; } catch { return false; } };
+  function refresh(){
+    const can = !IN_APP && !standalone();
+    const offer = can && (prompt || isIOS || inAppBrowser);
+    $('#installTop').hidden = !(offer && prompt);
+    $('#installBox').hidden = !offer || snoozed();
+    $('#installList').hidden = !can;
+  }
+  function steps(){
+    let title = 'Agrégala a tu pantalla de inicio', li;
+    if (inAppBrowser) {
+      title = 'Primero ábrela en tu navegador';
+      li = ['Toca los tres puntos <b>⋮</b> o el menú de arriba.', 'Elige <b>“Abrir en Chrome”</b> o <b>“Abrir en el navegador”</b>.', 'Ahí toca <b>📲 Instalar</b>.'];
+    } else if (isIOS) {
+      li = ['Abre REELFLIX en <b>Safari</b>.', 'Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba ⬆️).', 'Elige <b>“Agregar a inicio”</b> y luego <b>“Agregar”</b>.'];
+    } else if (/SamsungBrowser/i.test(UA)) {
+      li = ['Toca el menú <b>☰</b> de abajo.', 'Elige <b>“Añadir página a”</b>.', 'Toca <b>“Pantalla de inicio”</b>.'];
+    } else if (/Firefox/i.test(UA)) {
+      li = ['Toca los tres puntos <b>⋮</b>.', 'Elige <b>“Instalar”</b> o <b>“Añadir a pantalla de inicio”</b>.'];
+    } else {
+      li = ['Toca los tres puntos <b>⋮</b> de arriba a la derecha.', 'Elige <b>“Instalar app”</b> o <b>“Agregar a la pantalla principal”</b>.', 'Confirma con <b>“Instalar”</b>.'];
+    }
+    $('#ihTitle').textContent = title;
+    $('#ihSteps').innerHTML = li.map(x => `<li>${x}</li>`).join('');
+    $('#installHelp').hidden = false;
+  }
+  async function install(){
+    if (prompt) {
+      const p = prompt; prompt = null;
+      try { p.prompt(); const r = await p.userChoice; if (r && r.outcome === 'dismissed') { try { localStorage.setItem(NOKEY, Date.now()); } catch {} } } catch {}
+      refresh(); return;
+    }
+    steps();
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; refresh(); });
+  addEventListener('appinstalled', () => { prompt = null; refresh(); toast('¡REELFLIX quedó instalada! Búscala en tu pantalla de inicio.'); });
+  document.addEventListener('click', e => { if (e.target.closest('[data-install], #installTop')) install(); });
+  $('#installNo').addEventListener('click', () => { try { localStorage.setItem(NOKEY, Date.now()); } catch {} refresh(); });
+  $('#ihClose').addEventListener('click', () => { $('#installHelp').hidden = true; });
+  $('#installHelp').addEventListener('click', e => { if (e.target.id === 'installHelp') $('#installHelp').hidden = true; });
+  refresh();
+}
+
 /* ---------- Monedas en Mi lista ---------- */
 const drawWallet = () => { const b = $('#walletBox'); if (b) b.innerHTML = Wallet.cardHTML(); };
 document.addEventListener('wallet', drawWallet);
