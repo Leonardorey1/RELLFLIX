@@ -112,7 +112,11 @@ const discover = (p, page = 1) => tmdb('/discover/tv', {sort_by:'popularity.desc
 
 /* ---------- Mi lista (datos) ---------- */
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} }
+function save(){
+  const s = JSON.stringify(list);
+  try { localStorage.setItem(KEY, s); }
+  catch { try { for (const k of Object.keys(localStorage)) if (k.startsWith('reelflix-ytc-')) localStorage.removeItem(k); localStorage.setItem(KEY, s); } catch {} }
+}
 let list = load();
 let uid = Date.now();
 for (const it of list) if (!it.id) it.id = String(uid++);
@@ -141,6 +145,7 @@ const langName = c => LANGS[c] || 'Otro idioma';
 
 /* ---------- Navegación con historial ---------- */
 let current = null, playing = false, view = '';
+const TITLE0 = document.title;
 function show(v){
   if (v === 'ver' && !current) v = 'lista';
   if (v === 'feed' && !feedItems.length) v = 'mini';
@@ -155,7 +160,7 @@ function show(v){
   if (v === 'feed' && feedItems.length) openFeed(); else closeFeed();
   $('#v-lista').classList.toggle('watching', v === 'ver');
   if (v !== 'ver') stopPlayer();
-  if (sec !== 'serie') stopTrailer();
+  if (sec !== 'serie') { stopTrailer(); document.title = TITLE0; }
   renderLists();
   window.scrollTo(0, 0);
   view = v;
@@ -184,7 +189,7 @@ function setHero(i){
   const bg = $('#hbg');
   bg.classList.remove('on');
   const pic = new Image();
-  pic.onload = () => { bg.style.backgroundImage = `url("${pic.src}")`; bg.classList.add('on'); };
+  pic.onload = () => { if (heroItems[heroIdx] !== s) return; bg.style.backgroundImage = `url("${pic.src}")`; bg.classList.add('on'); };
   pic.src = img(innerWidth > 900 ? 'w1280' : 'w780', s.backdrop_path);
   $('#reels').hidden = true;
   $('#hBadge').textContent = 'TENDENCIA EN REELFLIX';
@@ -460,7 +465,23 @@ let YT_KEY = (() => { try { return localStorage.getItem(YKEY) || ''; } catch { r
 const HAS_YT = () => !!(YT_KEY || SERVER);
 const YTC = 'reelflix-ytc-';
 const ytCacheGet = k => { try { const o = JSON.parse(localStorage.getItem(YTC + k)); if (o && Date.now() - o.at < 7 * 864e5) return o.v; } catch {} return null; };
-const ytCacheSet = (k, v) => { try { localStorage.setItem(YTC + k, JSON.stringify({at:Date.now(), v})); } catch {} };
+/* La caché de YouTube nunca debe llenar el teléfono: si no hay espacio se borran las copias más viejas,
+   para que Mi lista, el progreso y las monedas siempre se puedan guardar. */
+function ytCachePrune(all){
+  try {
+    const ks = Object.keys(localStorage).filter(k => k.startsWith(YTC));
+    const at = k => { try { return JSON.parse(localStorage.getItem(k)).at || 0; } catch { return 0; } };
+    const old = ks.map(k => [k, at(k)]).sort((a, b) => a[1] - b[1]);
+    const cut = all ? Math.ceil(old.length / 2) : 0;
+    old.forEach(([k, a], i) => { if (i < cut || Date.now() - a > 7 * 864e5) localStorage.removeItem(k); });
+  } catch {}
+}
+const ytCacheSet = (k, v) => {
+  const s = JSON.stringify({at:Date.now(), v});
+  try { localStorage.setItem(YTC + k, s); }
+  catch { ytCachePrune(true); try { localStorage.setItem(YTC + k, s); } catch {} }
+};
+ytCachePrune(false);
 async function ytApi(path, params){
   if (!HAS_YT()) { const e = new Error('sin clave'); e.reason = 'nokey'; throw e; }
   const u = new URL(YT_KEY ? 'https://www.googleapis.com/youtube/v3/' + path : SERVER + '/yt/' + path);
@@ -1125,12 +1146,13 @@ const BLOCK_MSG = () => navigator.brave
 function loadYT(){
   return ytReady ||= new Promise((res, rej) => {
     if (window.YT && YT.Player) return res();
-    window.onYouTubeIframeAPIReady = res;
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { res(); try { prev && prev(); } catch {} };
     const sc = document.createElement('script');
     sc.src = 'https://www.youtube.com/iframe_api';
-    sc.onerror = () => { ytReady = null; rej(); };
+    sc.onerror = () => { ytReady = null; sc.remove(); rej(); };
     document.head.appendChild(sc);
-    setTimeout(() => rej(), 8000);
+    setTimeout(() => { if (!(window.YT && YT.Player)) { ytReady = null; rej(); } }, 15000);
   });
 }
 function epText(it){
@@ -1195,7 +1217,8 @@ function startPlayer(it){
           track(); updateNav();
         },
         onError: ev => {
-          if ([100, 101, 150].includes(ev.data) && e.list) {
+          let last = false; try { const pl = yt.getPlaylist(); last = pl && yt.getPlaylistIndex() >= pl.length - 1; } catch {}
+          if ([100, 101, 150].includes(ev.data) && e.list && !last) {
             $('#nowEp').textContent = 'Este capítulo no se puede ver aquí (su dueño lo bloqueó). Pasando al siguiente…';
             setTimeout(() => { try { yt.nextVideo(); } catch {} }, 2500);
           } else {
@@ -1348,6 +1371,7 @@ $('#pFull').addEventListener('click', async () => {
   const w = $('#nowWrap');
   try {
     if (document.fullscreenElement) { await document.exitFullscreen(); try { screen.orientation.unlock(); } catch {} return; }
+    if (!w.requestFullscreen && !w.webkitRequestFullscreen) { toast('Gira el celular para ver el video más grande.'); return; }
     await (w.requestFullscreen ? w.requestFullscreen() : w.webkitRequestFullscreen());
     await screen.orientation.lock('landscape');
   } catch {}
@@ -1429,6 +1453,7 @@ $('#bkLoad').addEventListener('click', () => {
     for (const it of data) {
       if (!it || typeof it.t !== 'string') continue;
       if (typeof it.url !== 'string' && typeof it.tmdb !== 'number') continue;
+      if (typeof it.url === 'string' && !/^https?:\/\//i.test(it.url)) continue;   // solo enlaces web
       if (list.some(x => (it.tmdb && x.tmdb === it.tmdb) || (it.url && x.url === it.url))) continue;
       list.push({...it, id:String(uid++)}); n++;
     }
