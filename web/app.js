@@ -861,7 +861,15 @@ async function loadSeriesEps(g){
 }
 
 /* Series propias o licenciadas (propias.js): las únicas que usan monedas */
-const OWN = (window.REELFLIX_PROPIAS || []).filter(g => g && g.key && Array.isArray(g.eps) && g.eps.length);
+// Modo prueba: la serie de demostración solo aparece con ?demo en la dirección (se recuerda; ?demo=0 lo quita)
+const DEMO = (() => {
+  const m = location.search.match(/[?&]demo(?:=([^&]*))?/);
+  try {
+    if (m) { if (m[1] === '0') localStorage.removeItem('reelflix-demo'); else localStorage.setItem('reelflix-demo', '1'); }
+    return localStorage.getItem('reelflix-demo') === '1';
+  } catch { return !!m && m[1] !== '0'; }
+})();
+const OWN = (window.REELFLIX_PROPIAS || []).filter(g => g && g.key && Array.isArray(g.eps) && g.eps.length && (!g.demo || DEMO));
 function ownHTML(){
   if (!OWN.length) return '';
   return `<h2>Series REELFLIX <small class="pwtag">Cap. 1–${Wallet.FREE_EPS} gratis · 🪙 <span class="wcoins">${Wallet.coins}</span></small></h2>
@@ -1471,7 +1479,7 @@ $('#bkLoad').addEventListener('click', () => {
 }
 
 /* ---------- Monedas en Mi lista ---------- */
-const drawWallet = () => { const b = $('#walletBox'); if (b) b.innerHTML = Wallet.cardHTML(); };
+const drawWallet = () => { const b = $('#walletBox'); if (!b) return; b.hidden = !OWN.length; if (OWN.length) b.innerHTML = Wallet.cardHTML(); };  // sin series propias, las monedas no se muestran
 document.addEventListener('wallet', drawWallet);
 drawWallet();
 

@@ -10,6 +10,7 @@
 window.REELFLIX_PROPIAS = [
   {
     key: 'own-demo',
+    demo: true,   // solo se ve en modo prueba: abre la app con ?demo (y ?demo=0 para quitarlo)
     name: 'Serie de prueba REELFLIX',
     ch: 'Demostración de monedas',
     thumb: '',
