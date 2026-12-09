@@ -6,6 +6,17 @@ let TMDB_KEY = (() => { try { return localStorage.getItem(KKEY) || ''; } catch {
 const API = 'https://api.themoviedb.org/3';
 // Servidor intermedio (config.js): guarda las claves en secreto para que nadie tenga que pegarlas
 const SERVER = String(window.REELFLIX_SERVER || '').trim().replace(/\/+$/, '');
+/* Contador de uso anónimo: solo suma "cuántas veces" por día en el servidor.
+   No envía nombres, correos, ubicación, identificadores ni qué se ve. */
+const STAT_SENT = new Set();
+// ¿Primera vez en este celular? (se mira antes de que la app guarde nada)
+const STAT_NEW = (() => { try { return !localStorage.getItem('reelflix-stat') && !Object.keys(localStorage).some(k => /^reelflix-(lista|minip|miniset|tmdb|yt|install-no)/.test(k)); } catch { return false; } })();
+function stat(e, once){
+  if (!SERVER || !/^https:/.test(location.protocol) && !window.REELFLIX_STAT_TEST) return;
+  if (once) { if (STAT_SENT.has(once)) return; STAT_SENT.add(once); }
+  try { fetch(SERVER + '/contar?e=' + encodeURIComponent(e), {method:'POST', keepalive:true}).catch(() => {}); } catch {}
+}
+window.ReelflixStat = e => stat(e);
 const IMG = 'https://image.tmdb.org/t/p/';
 const LANG = 'es-MX';
 const REGION = 'CO';
@@ -988,6 +999,7 @@ function activate(i){
     if (on && !fr) {
       const x = feedItems[i];
       if (!Wallet.canWatch(feedSeries, x)) continue;   // bloqueado: no se reproduce, queda el paywall
+      stat('minidrama', 'mini:' + (feedSeries && feedSeries.key) + ':' + (x.id || x.n));
       if (x.src) {
         const v = document.createElement('video');
         v.src = x.src; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
@@ -1092,6 +1104,7 @@ function toast(t){
 }
 /* Mensaje claro cuando un video no se puede ver */
 function playerProblem(kind, canForce){
+  stat('fallo_video', 'fallo:' + (current && current.url) + ':' + (current && current.ep || ''));
   const box = $('#pNext'), nx = nextOfCtx();
   const brave = !!navigator.brave;
   const msg = kind === 'owner'
@@ -1162,6 +1175,7 @@ function startPlayer(it){
   $('#extLink').href = it.url;
   $('#extLink').hidden = e.kind === 'YouTube' || e.kind === 'Facebook';
   it.seen = Date.now(); save();
+  stat('ver', 'ver:' + it.url + ':' + (it.ep || ''));
   if (e.kind === 'Facebook') { plainFrame(e.src + '&width=' + Math.max(320, Math.round($('#playerBox').clientWidth || 640))); return; }
   if (e.kind !== 'YouTube') { plainFrame(e.src); return; }
   let ok = false;
@@ -1472,7 +1486,7 @@ $('#bkLoad').addEventListener('click', () => {
     steps();
   }
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; refresh(); });
-  addEventListener('appinstalled', () => { prompt = null; refresh(); toast('¡REELFLIX quedó instalada! Búscala en tu pantalla de inicio.'); });
+  addEventListener('appinstalled', () => { stat('instalo', 'instalo'); prompt = null; refresh(); toast('¡REELFLIX quedó instalada! Búscala en tu pantalla de inicio.'); });
   document.addEventListener('click', e => { if (e.target.closest('[data-install], #installTop')) install(); });
   $('#installNo').addEventListener('click', () => { try { localStorage.setItem(NOKEY, Date.now()); } catch {} refresh(); });
   $('#ihClose').addEventListener('click', () => { $('#installHelp').hidden = true; });
@@ -1481,6 +1495,7 @@ $('#bkLoad').addEventListener('click', () => {
   // Quien llega por el QR o un enlace compartido (?instalar) ve primero la invitación a instalar
   if (/[?&]instalar\b/.test(location.search)) {
     history.replaceState(null, '', location.pathname + location.hash);
+  stat('llego_qr');
     if (!IN_APP && !standalone()) setTimeout(() => {
       $('#ihTitle').textContent = 'Instala REELFLIX en tu celular';
       $('#ihWelcome').hidden = false; $('#ihSteps').hidden = true;
@@ -1491,8 +1506,8 @@ $('#bkLoad').addEventListener('click', () => {
   $('#shareApp').addEventListener('click', async () => {
     const url = location.origin + location.pathname + '?instalar';
     const text = 'Mira miniseries, novelas y minidramas gratis en español con REELFLIX. Instálala aquí:';
-    try { if (navigator.share) { await navigator.share({title:'REELFLIX', text, url}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text + ' ' + url); toast('Enlace copiado. Pégalo en WhatsApp o donde quieras.'); }
+    try { if (navigator.share) { await navigator.share({title:'REELFLIX', text, url}); stat('compartio'); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text + ' ' + url); stat('compartio'); toast('Enlace copiado. Pégalo en WhatsApp o donde quieras.'); }
     catch { prompt0(url); }
   });
   function prompt0(url){ window.prompt('Copia este enlace:', url); }
@@ -1512,4 +1527,16 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Contador: una vez al día por celular (así "abrir" = personas distintas que usaron la app ese día)
+try {
+  const SK = 'reelflix-stat', d = new Date().toLocaleDateString('sv'), last = localStorage.getItem(SK);
+  if (last !== d) {
+    const evs = ['abrir'];
+    if (STAT_NEW) evs.push('nuevo');
+    if (IN_APP) evs.push('abrir_apk');
+    else if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) evs.push('abrir_instalada');
+    localStorage.setItem(SK, d);
+    setTimeout(() => stat(evs.join(',')), 3000);
+  }
+} catch {}
 }

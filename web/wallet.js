@@ -34,6 +34,7 @@ window.Wallet = (() => {
   const isUnlocked = ep => !!(ep && w.unlocked[ep.id]);
   const canWatch = (serie, ep) => !gated(serie) || isFree(ep) || isUnlocked(ep);
 
+  const stat = e => { try { window.ReelflixStat && window.ReelflixStat(e); } catch {} };
   /* ---- Movimientos ---- */
   function spend(serie, ep){
     if (canWatch(serie, ep)) return true;
@@ -41,12 +42,14 @@ window.Wallet = (() => {
     w.coins -= EP_COST;
     w.unlocked[ep.id] = {at:Date.now(), via:'coins'};
     log(-EP_COST, `${serie.name} · cap. ${ep.n}`);
+    stat('desbloqueo');
     changed(); return true;
   }
   function grantByAd(serie, ep){
     if (!ep || isUnlocked(ep)) return;
     w.unlocked[ep.id] = {at:Date.now(), via:'ad'};
     log(0, `${serie.name} · cap. ${ep.n} (anuncio)`);
+    stat('anuncio');
     changed();
   }
   /* ---- Premio diario (racha) y anuncios con monedas ---- */
@@ -71,6 +74,7 @@ window.Wallet = (() => {
       if (!adsLeft()) return;
       if (w.ads.day !== dayKey()) w.ads = {day:dayKey(), n:0};
       w.ads.n++;
+      stat('anuncio');
       earn(AD_COINS, 'Anuncio visto');
       done && done(AD_COINS);
     });

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>REELFLIX · Estadísticas</title>
+<style>
+  body{margin:0;background:#0b0b0f;color:#eee;font:15px/1.4 system-ui,sans-serif;padding:16px;max-width:760px;margin:auto}
+  h1{font-size:20px;margin:4px 0 2px} h1 b{color:#e50914}
+  .sub{color:#999;font-size:13px;margin-bottom:14px}
+  .tabs{display:flex;gap:6px;margin:10px 0}
+  .tabs button,.btn{background:#222;color:#eee;border:1px solid #333;border-radius:8px;padding:7px 12px;font:inherit}
+  .tabs button.on{background:#e50914;border-color:#e50914}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .card{background:#17171d;border-radius:10px;padding:10px 12px}
+  .card .n{font-size:24px;font-weight:700} .card .l{color:#aaa;font-size:12.5px}
+  .card.bad .n{color:#ff7a7a}
+  h2{font-size:16px;margin:18px 0 8px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  td,th{padding:6px 4px;border-bottom:1px solid #222;text-align:right} td:first-child,th:first-child{text-align:left}
+  .bar{display:inline-block;height:8px;background:#e50914;border-radius:4px;vertical-align:middle;margin-right:6px}
+  .msg{background:#17171d;border-radius:10px;padding:14px;margin-top:10px}
+  input{background:#111;color:#eee;border:1px solid #333;border-radius:8px;padding:8px;font:inherit;width:60%}
+  .note{color:#888;font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<h1><b>REELFLIX</b> · Estadísticas de uso</h1>
+<div class="sub" id="sub">Cargando…</div>
+<div class="tabs" id="tabs">
+  <button data-d="1">Hoy</button><button data-d="7" class="on">7 días</button><button data-d="30">30 días</button><button data-d="90">90 días</button>
+</div>
+<div id="out"></div>
+<p class="note">Todo es anónimo: el contador solo suma cuántas veces pasa cada cosa por día (hora de Colombia).
+No guarda nombres, correos, ubicación, identificadores ni qué se vio. «Personas» cuenta cada celular una vez al día.</p>
+<script src="config.js?v=22"></script>
+<script>
+const SERVER = String(window.REELFLIX_SERVER || '').replace(/\/+$/, '');
+const NOMBRES = {
+  abrir: 'Personas que usaron la app', nuevo: 'Personas nuevas', instalo: 'Instalaron la app',
+  abrir_instalada: 'Usaron la app instalada (web)', abrir_apk: 'Usaron el APK',
+  llego_qr: 'Llegaron por el QR o enlace', compartio: 'Compartieron REELFLIX',
+  ver: 'Videos reproducidos', minidrama: 'Capítulos de minidramas', fallo_video: 'Videos que no cargaron',
+  desbloqueo: 'Capítulos desbloqueados con monedas', anuncio: 'Anuncios vistos'
+};
+const ORDEN = Object.keys(NOMBRES);
+const $ = s => document.querySelector(s);
+let dias = 7, data = null;
+const fmt = n => Number(n || 0).toLocaleString('es-CO');
+const fecha = d => new Date(d + 'T12:00').toLocaleDateString('es-CO', {weekday:'short', day:'numeric', month:'short'});
+
+async function cargar(){
+  $('#sub').textContent = 'Cargando…';
+  const clave = localStorage.getItem('reelflix-stats-clave') || '';
+  try {
+    const r = await fetch(SERVER + '/estadisticas?dias=90' + (clave ? '&clave=' + encodeURIComponent(clave) : ''), {cache:'no-store'});
+    const j = await r.json();
+    if (j.error === 'clave') return pedirClave();
+    if (!j.ok) { $('#sub').textContent = ''; $('#out').innerHTML = '<div class="msg">El contador todavía no está activado en el servidor (falta conectar la base de datos <b>DB</b> en Cloudflare).</div>'; return; }
+    data = j; pintar();
+  } catch (e) {
+    $('#sub').textContent = '';
+    $('#out').innerHTML = '<div class="msg">No se pudo conectar con el servidor. Revisa tu internet e inténtalo de nuevo.</div>';
+  }
+}
+function pedirClave(){
+  $('#sub').textContent = '';
+  $('#out').innerHTML = '<div class="msg">Escribe la clave de estadísticas:<br><br><input id="k" type="password"> <button class="btn" id="ok">Entrar</button></div>';
+  $('#ok').onclick = () => { localStorage.setItem('reelflix-stats-clave', $('#k').value.trim()); cargar(); };
+}
+function pintar(){
+  const hoy = data.hoy;
+  const desde = new Date(new Date(hoy + 'T12:00') - (dias - 1) * 864e5).toLocaleDateString('sv');
+  const filas = data.filas.filter(f => f.dia >= desde);
+  const tot = {}; const porDia = {};
+  for (const f of filas) { tot[f.evento] = (tot[f.evento] || 0) + f.n; (porDia[f.dia] ||= {})[f.evento] = f.n; }
+  $('#sub').textContent = (dias === 1 ? 'Hoy, ' + fecha(hoy) : 'Del ' + fecha(desde) + ' al ' + fecha(hoy)) + ' · actualizado ' + new Date().toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit'});
+  if (!filas.length) { $('#out').innerHTML = '<div class="msg">Todavía no hay datos en este periodo. Los números aparecen a medida que la gente usa la app.</div>'; return; }
+  const principales = ['abrir', 'nuevo', 'instalo', 'ver'];
+  let h = '<div class="cards">' + ORDEN.filter(k => principales.includes(k) || tot[k]).map(k =>
+    `<div class="card${k === 'fallo_video' ? ' bad' : ''}"><div class="n">${fmt(tot[k])}</div><div class="l">${NOMBRES[k]}${dias > 1 && k === 'abrir' ? ' (suma de cada día)' : ''}</div></div>`).join('') + '</div>';
+  if (dias > 1) {
+    const ds = Object.keys(porDia).sort().reverse();
+    const max = Math.max(1, ...ds.map(d => porDia[d].abrir || 0));
+    h += '<h2>Día por día</h2><table><tr><th>Día</th><th>Personas</th><th>Nuevas</th><th>Videos</th><th>Instalaron</th></tr>' +
+      ds.map(d => { const x = porDia[d]; return `<tr><td>${fecha(d)}</td><td><span class="bar" style="width:${Math.round(60 * (x.abrir || 0) / max)}px"></span>${fmt(x.abrir)}</td><td>${fmt(x.nuevo)}</td><td>${fmt((x.ver || 0) + (x.minidrama || 0))}</td><td>${fmt(x.instalo)}</td></tr>`; }).join('') + '</table>';
+  }
+  $('#out').innerHTML = h;
+}
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; dias = +b.dataset.d;
+  for (const x of $('#tabs').children) x.classList.toggle('on', x === b); if (data) pintar(); };
+cargar();
+</script>
+</body>
+</html>

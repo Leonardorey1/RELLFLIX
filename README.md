@@ -49,3 +49,14 @@ usuarios y gasta mucha menos cuota de YouTube. Su dirección se pone en `web/con
 
 - `web/reelflix-qr.png` — código QR que abre la app con la invitación a instalarla.
 - `web/diagnostico.html` — revisa servidor, catálogo, YouTube y reproductor en el teléfono de quien lo abra.
+
+## Contador de uso (anónimo)
+La app suma en el servidor cuántas veces pasa cada cosa por día (hora de Colombia): personas que la
+usaron (cada celular cuenta una vez al día), nuevas, instalaciones, llegadas por QR, videos vistos,
+videos que fallaron, desbloqueos y anuncios. No envía nombres, correos, ubicación, identificadores ni qué se vio.
+
+- Ver los números: https://leonardorey1.github.io/RELLFLIX/estadisticas.html
+- Activarlo en Cloudflare: crear una base **D1** (*Almacenamiento y bases de datos → D1*), conectarla al
+  Worker como enlace con el nombre **DB** y volver a pegar/implementar `servidor/reelflix-servidor.js`.
+  La tabla se crea sola. `/estado` debe decir `"contador":true`.
+- Opcional: una variable secreta **CLAVE_STATS** para que las estadísticas pidan clave.
