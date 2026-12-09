@@ -261,6 +261,7 @@ input::placeholder{color:#6f86b3}
 .ihelp{text-align:left}.ihelp b{text-align:center}.ihelp small{text-align:center}
 .ihelp ol{margin:4px 0 6px;padding-left:22px;color:var(--ink);font-size:15px;line-height:1.5}.ihelp li{margin:6px 0}
 .ihelp .btn{align-self:center}
+#ihWelcome{display:flex;flex-direction:column;gap:14px;text-align:center}#ihWelcome[hidden]{display:none}#ihWelcome p{margin:0;color:var(--mute);font-size:15px;line-height:1.45}
 
 /* Mi lista */
 form.add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px}
@@ -507,19 +508,22 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
       <button class="btn b sm" id="keyChange" type="button">Cambiar clave del catálogo</button>
       <button class="btn b sm" id="ytKeyChange" type="button">Cambiar clave de YouTube</button>
       <button class="btn p sm" type="button" data-install id="installList" hidden>📲 Instalar app</button>
+      <button class="btn b sm" type="button" id="shareApp">📤 Compartir REELFLIX</button>
     </div>
     <div id="bkBox" hidden>
       <textarea id="bkText" placeholder="Pega aquí tu respaldo" aria-label="Respaldo"></textarea>
       <div class="acts"><button class="btn p sm" id="bkLoad" type="button">Restaurar lista</button></div>
     </div>
   </div>
-  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 20</p>
+  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 21</p>
 </section>
 
 <div class="admodal" id="installHelp" hidden>
   <div class="adbox ihelp"><small>Instalar REELFLIX</small><b id="ihTitle">Agrégala a tu pantalla de inicio</b>
+    <div id="ihWelcome" hidden><p>Tenla en tu pantalla de inicio y ábrela como cualquier app. Es gratis, no ocupa espacio y se actualiza sola.</p>
+      <button class="btn p" type="button" data-install>📲 Instalar ahora</button></div>
     <ol id="ihSteps"></ol>
-    <button class="btn p sm" type="button" id="ihClose">Entendido</button></div>
+    <button class="btn b sm" type="button" id="ihClose">Entendido</button></div>
 </div>
 
 <nav class="tabs" aria-label="Navegación">
@@ -529,9 +533,9 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <button data-v="lista" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
 </nav>
 
-<script src="config.js?v=20"></script>
-<script src="propias.js?v=20"></script>
-<script src="wallet.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="config.js?v=21"></script>
+<script src="propias.js?v=21"></script>
+<script src="wallet.js?v=21"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

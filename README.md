@@ -5,7 +5,10 @@ gratis en Colombia, capítulos de YouTube y Facebook dentro del propio reproduct
 minidramas verticales y un visor para Tubi, Pluto TV, ViX, RTVC Play, Plex y Canela.TV.
 
 - Web: https://leonardorey1.github.io/RELLFLIX/
-- APK para Android: sección **Releases → REELFLIX (APK) → Reelflix.apk**
+- **Forma recomendada de instalar:** abrir la web en Chrome (Android) o Safari (iPhone) y tocar **📲 Instalar**.
+  Se actualiza sola y no pide permisos raros. Para invitar a alguien: botón **📤 Compartir REELFLIX** en *Mi lista*
+  o el QR `web/reelflix-qr.png` (abre `?instalar`, que muestra la invitación a instalar).
+- APK para Android (opcional): sección **Releases → REELFLIX (APK) → Reelflix.apk**
 
 ## Carpetas
 
@@ -44,5 +47,5 @@ usuarios y gasta mucha menos cuota de YouTube. Su dirección se pone en `web/con
 
 ## Compartir y diagnóstico
 
-- `web/reelflix-qr.png` — código QR que abre la app.
+- `web/reelflix-qr.png` — código QR que abre la app con la invitación a instalarla.
 - `web/diagnostico.html` — revisa servidor, catálogo, YouTube y reproductor en el teléfono de quien lo abra.

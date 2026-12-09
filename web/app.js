@@ -1458,10 +1458,12 @@ $('#bkLoad').addEventListener('click', () => {
       li = ['Toca los tres puntos <b>⋮</b> de arriba a la derecha.', 'Elige <b>“Instalar app”</b> o <b>“Agregar a la pantalla principal”</b>.', 'Confirma con <b>“Instalar”</b>.'];
     }
     $('#ihTitle').textContent = title;
+    $('#ihWelcome').hidden = true; $('#ihSteps').hidden = false;
     $('#ihSteps').innerHTML = li.map(x => `<li>${x}</li>`).join('');
     $('#installHelp').hidden = false;
   }
   async function install(){
+    $('#installHelp').hidden = true;
     if (prompt) {
       const p = prompt; prompt = null;
       try { p.prompt(); const r = await p.userChoice; if (r && r.outcome === 'dismissed') { try { localStorage.setItem(NOKEY, Date.now()); } catch {} } } catch {}
@@ -1476,6 +1478,24 @@ $('#bkLoad').addEventListener('click', () => {
   $('#ihClose').addEventListener('click', () => { $('#installHelp').hidden = true; });
   $('#installHelp').addEventListener('click', e => { if (e.target.id === 'installHelp') $('#installHelp').hidden = true; });
   refresh();
+  // Quien llega por el QR o un enlace compartido (?instalar) ve primero la invitación a instalar
+  if (/[?&]instalar\b/.test(location.search)) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (!IN_APP && !standalone()) setTimeout(() => {
+      $('#ihTitle').textContent = 'Instala REELFLIX en tu celular';
+      $('#ihWelcome').hidden = false; $('#ihSteps').hidden = true;
+      $('#installHelp').hidden = false;
+    }, 1800);
+  }
+  // Compartir la app con un enlace que invita a instalarla
+  $('#shareApp').addEventListener('click', async () => {
+    const url = location.origin + location.pathname + '?instalar';
+    const text = 'Mira miniseries, novelas y minidramas gratis en español con REELFLIX. Instálala aquí:';
+    try { if (navigator.share) { await navigator.share({title:'REELFLIX', text, url}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text + ' ' + url); toast('Enlace copiado. Pégalo en WhatsApp o donde quieras.'); }
+    catch { prompt0(url); }
+  });
+  function prompt0(url){ window.prompt('Copia este enlace:', url); }
 }
 
 /* ---------- Monedas en Mi lista ---------- */
