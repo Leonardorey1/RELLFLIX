@@ -35,12 +35,17 @@ const PLATFORMS = [
 /* Categorías del catálogo: filas en Inicio y tarjetas de género */
 const CATS = [
   {t:'Gratis en Colombia', c:'#1f6bff', free:true, p:{watch_region:REGION, with_watch_monetization_types:'free|ads'}},
+  {t:'Películas gratis en Colombia', c:'#1f6bff', free:true, movie:true, p:{watch_region:REGION, with_watch_monetization_types:'free|ads'}},
   {t:'Miniseries gratis', c:'#2b59c3', free:true, p:{with_type:2, watch_region:REGION, with_watch_monetization_types:'free|ads'}},
   {t:'Miniseries populares', c:'#3f8cff', p:{with_type:2}},
   {t:'Novelas colombianas', c:'#3569e0', p:{with_origin_country:'CO'}},
   {t:'Novelas mexicanas', c:'#1d4fa8', p:{with_origin_country:'MX'}},
   {t:'Series españolas', c:'#0f3a8a', p:{with_origin_country:'ES'}},
   {t:'Series argentinas', c:'#163f99', p:{with_origin_country:'AR'}},
+  {t:'Películas colombianas', c:'#3569e0', movie:true, p:{with_origin_country:'CO'}},
+  {t:'Películas mexicanas', c:'#1d4fa8', movie:true, p:{with_origin_country:'MX'}},
+  {t:'Comedias en película', c:'#2f7fd8', movie:true, p:{with_genres:35}},
+  {t:'Películas de suspenso', c:'#2a66d9', movie:true, p:{with_genres:'53|80|9648'}},
   {t:'Crimen y narcoseries', c:'#2a66d9', p:{with_genres:'80|9648'}},
   {t:'Comedia', c:'#2f7fd8', p:{with_genres:35}},
   {t:'Documentales', c:'#1b4fb8', p:{with_genres:99}},
@@ -111,6 +116,12 @@ $('#keyChange').addEventListener('click', () => { apiBroken = false; keySetup(fa
 let seasonEps = [];
 const epSkeleton = () => '<div class="epi sk" aria-hidden="true"></div>'.repeat(4);
 const discover = (p, page = 1) => tmdb('/discover/tv', {sort_by:'popularity.desc', without_genres:NOISE, include_adult:'false', with_original_language:'es', page, ...p});
+const discoverMovies = (p, page = 1) => tmdb('/discover/movie', {sort_by:'popularity.desc', include_adult:'false', with_original_language:'es', 'vote_count.gte':5, page, ...p});
+/* Películas: se adaptan a los mismos campos que las series para reutilizar pósters y filas */
+const normMovie = m => ({...m, name:m.title, original_name:m.original_title, first_air_date:m.release_date, isMovie:true});
+const cleanMovies = arr => (arr || []).filter(m => m && m.title && m.overview && m.original_language === 'es' && !m.adult).map(normMovie);
+const catItems = (c, r) => c.movie ? cleanMovies(r.results) : clean(r.results);
+const catFetch = (c, page) => c.movie ? discoverMovies(c.p, page) : discover(c.p, page);
 
 /* ---------- Mi lista (datos) ---------- */
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
@@ -125,17 +136,24 @@ for (const it of list) if (!it.id) it.id = String(uid++);
 save();
 const byId = id => list.find(i => i.id === id);
 const byTmdb = tid => list.find(i => i.tmdb === +tid);
+const byMovie = mid => list.find(i => i.movie === +mid);
 function toggleList(s){
   const ex = byTmdb(s.id);
   if (ex) { list = list.filter(i => i !== ex); save(); return false; }
   list.unshift({id:String(uid++), t:s.name, tmdb:s.id, poster:s.poster_path || null, backdrop:s.backdrop_path || null});
   save(); return true;
 }
+function toggleMovie(m){
+  const ex = byMovie(m.id);
+  if (ex) { list = list.filter(i => i !== ex); save(); return false; }
+  list.unshift({id:String(uid++), t:m.title || m.name, movie:m.id, poster:m.poster_path || null, backdrop:m.backdrop_path || null});
+  save(); return true;
+}
 
 /* ---------- Pósters ---------- */
 function posterHTML(s, free){
   const p = img('w342', s.poster_path);
-  return `<button class="poster${p ? '' : ' noimg'}" data-serie="${+s.id}" aria-label="${esc(s.name)}">
+  return `<button class="poster${p ? '' : ' noimg'}" data-${s.isMovie ? 'peli' : 'serie'}="${+s.id}" aria-label="${esc(s.name)}">
     ${p ? `<img src="${esc(p)}" alt="" loading="lazy">` : ''}
     ${free ? '<span class="fr">GRATIS</span>' : ''}
     <span class="pt">${esc(s.name)}</span></button>`;
@@ -154,7 +172,7 @@ function show(v){
   if (v === 'ver' && !current) v = 'lista';
   if (v === 'feed' && !feedItems.length) v = 'mini';
   let sec = v, tab = v;
-  if (v.startsWith('serie-')) { sec = 'serie'; tab = 'inicio'; }
+  if (v.startsWith('serie-') || v.startsWith('peli-')) { sec = 'serie'; tab = 'inicio'; }
   else if (v.startsWith('genero-')) { sec = 'buscar'; tab = 'buscar'; }
   else if (v === 'ver') { sec = 'lista'; tab = 'lista'; }
   else if (v === 'feed') { sec = 'mini'; tab = 'mini'; }
@@ -170,7 +188,8 @@ function show(v){
   view = v;
   if (v === 'ver' && !playing) startPlayer(current);
   if (IN_APP) $('#extLink').textContent = '¿No carga? Ábrelo en el visor de REELFLIX ↗';
-  if (sec === 'serie') loadSerie(+v.slice(6));
+  if (v.startsWith('serie-')) loadSerie(+v.slice(6));
+  if (v.startsWith('peli-')) loadMovie(+v.slice(5));
   if (v === 'buscar') { $('#bTitle').textContent = 'Buscar'; if ($('#q').value.trim()) doSearch($('#q').value); else { $('#sRes').innerHTML = ''; $('#ytSearch').innerHTML = ''; } setTimeout(() => $('#q').focus({preventScroll:true}), 50); }
   if (v.startsWith('genero-')) loadGenre(+v.slice(7));
   if (v === 'mini') loadMini();
@@ -180,6 +199,7 @@ addEventListener('hashchange', () => show(location.hash.slice(1) || 'inicio'));
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (b) { go(b.dataset.v); return; }
   const s = e.target.closest('[data-serie]'); if (s) { go('serie-' + s.dataset.serie); return; }
+  const pm = e.target.closest('[data-peli]'); if (pm) { go('peli-' + pm.dataset.peli); return; }
   const g = e.target.closest('[data-g]'); if (g) { go('genero-' + g.dataset.g); return; }
 });
 addEventListener('scroll', () => { $('#top').classList.toggle('solid', scrollY > 40); if (view) scrollPos[view] = scrollY; }, {passive:true});
@@ -229,8 +249,8 @@ function buildRows(){
   const fill = async i => {
     const c = CATS[i], box = $('#cat' + i);
     try {
-      const r = await discover(c.p);
-      const items = clean(r.results);
+      const r = await catFetch(c);
+      const items = catItems(c, r);
       if (!items.length) { box.remove(); return; }
       box.querySelector('.row').innerHTML = items.map(s => posterHTML(s, c.free)).join('')
         + `<button class="poster noimg" data-g="${i}"><span class="pt">Ver todo →</span></button>`;
@@ -253,12 +273,12 @@ async function doSearch(q){
   ytSearchBlock(q);
   $('#sRes').innerHTML = `<div class="pgrid">${skeleton(6)}</div>`;
   try {
-    const r = await tmdb('/search/tv', {query:q, include_adult:'false'});
+    const [r, rm] = await Promise.all([tmdb('/search/tv', {query:q, include_adult:'false'}), tmdb('/search/movie', {query:q, include_adult:'false'}).catch(() => ({results:[]}))]);
     if (seq !== searchSeq) return;
-    const items = clean(r.results);
-    $('#sRes').innerHTML = items.length
-      ? `<div class="pgrid">${items.map(s => posterHTML(s)).join('')}</div>`
-      : `<div class="empty">No hay series con “${esc(q)}”.</div>`;
+    const items = clean(r.results), movies = cleanMovies(rm.results);
+    $('#sRes').innerHTML = (items.length ? `${movies.length ? '<h2>Series</h2>' : ''}<div class="pgrid">${items.map(s => posterHTML(s)).join('')}</div>` : '')
+      + (movies.length ? `${items.length ? '<h2>Películas</h2>' : ''}<div class="pgrid">${movies.map(s => posterHTML(s)).join('')}</div>` : '')
+      || `<div class="empty">No hay series ni películas con “${esc(q)}”.</div>`;
   } catch (e) {
     if (seq !== searchSeq) return;
     apiFail(e);
@@ -276,9 +296,9 @@ async function loadGenre(i, more){
   $('#bTitle').textContent = c.t;
   $('#ytSearch').innerHTML = '';
   try {
-    const r = await discover(c.p, genrePage);
+    const r = await catFetch(c, genrePage);
     if (genreIdx !== i) return;
-    const html = clean(r.results).map(s => posterHTML(s, c.free)).join('');
+    const html = catItems(c, r).map(s => posterHTML(s, c.free)).join('');
     let grid = $('#sRes .pgrid');
     if (!more || !grid) { $('#sRes').innerHTML = '<div class="pgrid"></div>'; grid = $('#sRes .pgrid'); }
     grid.insertAdjacentHTML('beforeend', html);
@@ -287,7 +307,7 @@ async function loadGenre(i, more){
       $('#sRes').insertAdjacentHTML('beforeend', '<div class="acts" style="justify-content:center;margin-top:18px"><button class="btn b" id="moreBtn">Cargar más</button></div>');
       $('#moreBtn').onclick = () => { genrePage++; loadGenre(i, true); };
     }
-    if (!grid.children.length) $('#sRes').innerHTML = '<div class="empty">Sin series por ahora.</div>';
+    if (!grid.children.length) $('#sRes').innerHTML = '<div class="empty">Nada por ahora.</div>';
   } catch (e) { apiFail(e); $('#sRes').innerHTML = '<div class="empty">Catálogo no disponible.</div>'; }
 }
 
@@ -372,6 +392,7 @@ async function loadSerie(id){
   }
   if (seq !== serieSeq) return;
   $('#dHead').classList.remove('loading');
+  $('#v-serie').classList.remove('ismovie');
   const spanish = d.original_language === 'es';
   for (const w of ['#dProvWrap', '#dSeasonsWrap', '#dCastWrap', '#dSimWrap']) $(w).hidden = !spanish;
   if (!spanish) {
@@ -432,6 +453,125 @@ async function loadSerie(id){
   $('#dSimWrap').hidden = !sim.length;
   $('#dSim').innerHTML = sim.map(s => posterHTML(s)).join('');
 }
+/* ---------- Ficha de película ---------- */
+let movieData = null;
+const runtimeText = m => m ? (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60 ? (m % 60) + ' min' : '') : m + ' min').trim() : '';
+async function loadMovie(id){
+  const seq = ++serieSeq;
+  serieData = null; movieData = null;
+  $('#dHead').style.backgroundImage = '';
+  $('#dPoster').hidden = true;
+  for (const s of ['#dBadge', '#dMeta', '#dCta', '#dOverview', '#dProv', '#dSeasons', '#dEps', '#dCast', '#dSim', '#dMsg', '#ytBox']) $(s).innerHTML = '';
+  $('#ovMore')?.remove();
+  $('#v-serie').classList.add('ismovie');
+  $('#dHead').classList.add('loading');
+  $('#dTitle').innerHTML = '<span class="skl" style="width:70%;height:.9em"></span>';
+  $('#dOverview').innerHTML = '<span class="skl"></span><span class="skl" style="width:80%"></span>';
+  for (const w of ['#dYtWrap', '#dSeasonsWrap', '#dProvWrap']) $(w).hidden = true;
+  let d;
+  try { d = await tmdb('/movie/' + id, {append_to_response:'videos,credits,recommendations,watch/providers', include_video_language:'es'}); }
+  catch (e) {
+    if (seq !== serieSeq) return;
+    $('#dHead').classList.remove('loading'); apiFail(e);
+    $('#dTitle').textContent = 'No se pudo cargar esta película'; $('#dOverview').textContent = 'Revisa tu conexión.';
+    return;
+  }
+  if (seq !== serieSeq) return;
+  $('#dHead').classList.remove('loading');
+  d = normMovie(d);
+  if (d.original_language !== 'es') {
+    $('#dTitle').textContent = d.name; $('#dOverview').textContent = 'Esta película no es hablada en español.';
+    for (const w of ['#dCastWrap', '#dSimWrap']) $(w).hidden = true;
+    $('#dCta').innerHTML = `<button class="btn w" data-v="inicio">Volver al inicio</button>`;
+    return;
+  }
+  movieData = d;
+  if (d.backdrop_path) $('#dHead').style.backgroundImage = `url("${img(innerWidth > 900 ? 'w1280' : 'w780', d.backdrop_path)}")`;
+  if (d.poster_path) { $('#dPoster').src = img('w342', d.poster_path); $('#dPoster').hidden = false; }
+  $('#dTitle').textContent = d.name;
+  document.title = d.name + ' — REELFLIX';
+  const wp = (d['watch/providers'] && d['watch/providers'].results && d['watch/providers'].results[REGION]) || {};
+  const free = uniq([...(wp.free || []), ...(wp.ads || [])]);
+  $('#dBadge').innerHTML = `<i>R</i> PELÍCULA${free.length ? ' · <span style="color:var(--free)">GRATIS EN COLOMBIA</span>' : ''}`;
+  $('#dMeta').innerHTML = [
+    d.vote_average ? `<span class="rt">★ ${d.vote_average.toFixed(1)}</span>` : '',
+    year(d.release_date) ? `<span>${esc(year(d.release_date))}</span>` : '',
+    d.runtime ? `<span>${esc(runtimeText(d.runtime))}</span>` : '',
+    ...(d.genres || []).slice(0, 3).map(g => `<span class="chip">${esc(g.name)}</span>`)
+  ].join('');
+  const ov = $('#dOverview');
+  ov.textContent = d.overview || '';
+  ov.classList.toggle('clamp', (d.overview || '').length > 170);
+  if (ov.classList.contains('clamp')) ov.insertAdjacentHTML('afterend', '<button class="ovmore" type="button" id="ovMore">Más</button>');
+  renderMovieCta(d);
+  $('#dProvWrap').hidden = !free.length;
+  $('#dProv').innerHTML = free.length ? provHTML(free, d.name, wp.link, true) : '';
+  const cast = ((d.credits && d.credits.cast) || []).slice(0, 15);
+  $('#dCastWrap').hidden = !cast.length;
+  $('#dCast').innerHTML = cast.map(c => `<div>${c.profile_path ? `<img src="${esc(img('w185', c.profile_path))}" alt="" loading="lazy">` : '<i></i>'}${esc(c.name)}<small>${esc(c.character || '')}</small></div>`).join('');
+  const sim = cleanMovies(d.recommendations && d.recommendations.results).slice(0, 20);
+  $('#dSimWrap').hidden = !sim.length;
+  $('#dSim').innerHTML = sim.map(s => posterHTML(s)).join('');
+}
+function renderMovieCta(d){
+  const it = byMovie(d.id);
+  const trailer = pickTrailer(d);
+  const resume = it && it.url && embed(it.url) && it.time > 5;
+  $('#dCta').innerHTML = [
+    `<button class="btn w" id="dPlay"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> ${resume ? 'Seguir' : 'Ver'}</button>`,
+    trailer ? `<button class="btn b" id="dTr">Tráiler</button>` : '',
+    `<button class="btn b" id="dAdd">${it ? '✓ Mi lista' : '+ Mi lista'}</button>`
+  ].join('');
+  $('#dAdd').onclick = () => { toggleMovie(d); renderMovieCta(d); renderLists(); };
+  if (trailer) $('#dTr').onclick = () => playTrailer(trailer);
+  $('#dPlay').onclick = () => playMovie(d, $('#dPlay'));
+}
+/* Busca la película completa en español en YouTube (reproductor oficial) */
+const isoMin = s => { const m = String(s || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/); return m ? (+m[1] || 0) * 60 + (+m[2] || 0) + (+m[3] || 0) / 60 : 0; };
+async function findMovie(d){
+  const ck = 'mov-' + d.id;
+  const c = ytCacheGet(ck); if (c) return c.none ? null : c;
+  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoDuration:'long', q:d.name + ' película completa en español', maxResults:10, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
+  const words = norm(d.name).split(' ').filter(w => w && !STOP.has(w));
+  const y = year(d.release_date);
+  const cands = (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || ''})).filter(v => v.id).map(v => {
+    const t = norm(v.title); let sc = 0;
+    if (words.length && words.every(w => t.includes(w))) sc += 10;
+    if (/pelicula completa|completa/.test(t)) sc += 5;
+    if (y && t.includes(y)) sc += 2;
+    if (/trailer|resumen|reaccion|avance|promo|escena|momentos|shorts|clip|parte \d|cap(itulo)? \d|explicad/.test(t)) sc -= 15;
+    if (BAD_LANG.test(t)) sc -= 30;
+    return {...v, score:sc};
+  }).filter(v => v.score >= 10).sort((a, b) => b.score - a.score).slice(0, 6);
+  let res = null;
+  if (cands.length) {
+    const v = await ytApi('videos', {part:'snippet,contentDetails', id:cands.map(x => x.id).join(',')});
+    const info = Object.fromEntries((v.items || []).map(x => [x.id, {lang:(x.snippet && x.snippet.defaultAudioLanguage) || '', min:isoMin(x.contentDetails && x.contentDetails.duration)}]));
+    const need = d.runtime ? d.runtime * .6 : 40;   // que sea la película entera, no un pedazo
+    const good = cands.filter(x => info[x.id] && (!info[x.id].lang || /^es/i.test(info[x.id].lang)) && info[x.id].min >= need);
+    if (good.length) res = {id:good[0].id, title:good[0].title, alts:good.slice(1).map(x => ({id:x.id, title:x.title}))};
+  }
+  ytCacheSet(ck, res || {none:true});
+  return res;
+}
+async function playMovie(d, btn){
+  const cur = byMovie(d.id);
+  if (cur && cur.url && embed(cur.url)) { pendingCtx = null; play(cur.id); return; }
+  if (busyEp) return;
+  busyEp = true; const old = btn.innerHTML; btn.textContent = 'Buscando…';
+  try {
+    const m = await findMovie(d);
+    if (!m) { toast(hasFree(d) ? 'No está completa en YouTube. Mírala gratis en las plataformas de abajo.' : 'No se encontró la película completa.'); if (hasFree(d)) $('#dProvWrap').scrollIntoView({behavior:'smooth', block:'center'}); return; }
+    let it = byMovie(d.id); if (!it) { toggleMovie(d); it = byMovie(d.id); }
+    it.url = 'https://www.youtube.com/watch?v=' + m.id; it.epTitle = m.title; it.label = ''; it.time = 0; it.dur = 0;
+    it.alts = (m.alts || []).slice();
+    save(); pendingCtx = null;
+    play(it.id);
+  } catch (err) { toast(ytErrMsg(err)); }
+  finally { busyEp = false; btn.innerHTML = old; }
+}
+const hasFree = d => { const wp = (d['watch/providers'] && d['watch/providers'].results && d['watch/providers'].results[REGION]) || {}; return (wp.free || []).length + (wp.ads || []).length > 0; };
+
 $('#v-serie').addEventListener('click', e => {
   if (e.target.id === 'ovMore' || e.target.id === 'dOverview') { $('#dOverview').classList.remove('clamp'); $('#ovMore')?.remove(); }
 });
@@ -1284,6 +1424,7 @@ function play(id){
   epCtx = pendingCtx; pendingCtx = null;
   if (!it.url || !embed(it.url)) {
     if (it.tmdb) { go('serie-' + it.tmdb); return; }
+    if (it.movie) { go('peli-' + it.movie); return; }
     const a = document.createElement('a'); a.href = it.url; a.target = '_blank'; a.rel = 'noopener'; a.click();
     it.seen = Date.now(); save(); renderLists(); return;
   }
@@ -1404,9 +1545,10 @@ function tileFor(it, preferPlay){
   const c = e ? (e.kind === 'YouTube' ? ['#4da3ff','#0d3c94'] : ['#6fb6ff','#123a80']) : ['#2a4d8f','#0a1630'];
   const pct = it.dur ? Math.min(100, Math.round(100 * (it.time || 0) / it.dur)) : 0;
   const pic = it.backdrop ? img('w780', it.backdrop) : '';
-  const act = (preferPlay && e) || !it.tmdb ? `data-play="${esc(it.id)}"` : `data-serie="${+it.tmdb}"`;
-  const right = e ? (it.time > 5 ? '▶ Seguir' : '▶ Ver') : it.tmdb ? 'Ver ficha' : 'Abrir ↗';
-  const left = e ? e.kind : it.tmdb ? 'Serie' : hostOf(it.url);
+  const ficha = it.tmdb ? `data-serie="${+it.tmdb}"` : it.movie ? `data-peli="${+it.movie}"` : '';
+  const act = (preferPlay && e) || !ficha ? `data-play="${esc(it.id)}"` : ficha;
+  const right = e ? (it.time > 5 ? '▶ Seguir' : '▶ Ver') : ficha ? 'Ver ficha' : 'Abrir ↗';
+  const left = it.movie ? 'Película' : e ? e.kind : it.tmdb ? 'Serie' : hostOf(it.url);
   return `<button class="tile${pic ? ' img' : ''}" ${act}>
     <div class="bgc" style="background:${pic ? `url(&quot;${esc(pic)}&quot;) center/cover` : grad(c[0], c[1])}"></div>
     ${it.ep != null ? `<span class="ep">Cap. ${it.ep + 1}</span>` : ''}
@@ -1426,7 +1568,7 @@ function renderLists(){
   g.innerHTML = list.map(it => `<div class="item">${tileFor(it, true)}
     <div class="info"><b>${esc(it.t)}</b><small>${esc(epText(it) || (it.url ? hostOf(it.url) : 'Sin enlace de capítulos'))}</small>
       <div class="acts">
-        ${it.tmdb ? `<button class="btn b sm" data-serie="${+it.tmdb}">Ver ficha</button>` : ''}
+        ${it.tmdb ? `<button class="btn b sm" data-serie="${+it.tmdb}">Ver ficha</button>` : it.movie ? `<button class="btn b sm" data-peli="${+it.movie}">Ver ficha</button>` : ''}
         <button class="btn b sm" data-del="${esc(it.id)}" aria-label="Quitar ${esc(it.t)}">Quitar</button>
       </div></div></div>`).join('');
 }
@@ -1450,7 +1592,7 @@ $('#af').addEventListener('submit', e => {
 
 /* ---------- Respaldo ---------- */
 const toCode = () => 'REELFLIX1:' + btoa(unescape(encodeURIComponent(JSON.stringify({v:3, k:TMDB_KEY || undefined, yk:YT_KEY || undefined, w:Wallet.export(),
-  list:list.map(({id, t, url, tmdb, poster, backdrop, ep, epTitle, time, dur, seen, sn, n}) => ({id, t, url, tmdb, poster, backdrop, ep, epTitle, time, dur, seen, sn, n}))}))));
+  list:list.map(({id, t, url, tmdb, movie, poster, backdrop, ep, epTitle, time, dur, seen, sn, n}) => ({id, t, url, tmdb, movie, poster, backdrop, ep, epTitle, time, dur, seen, sn, n}))}))));
 $('#bkCopy').addEventListener('click', async () => {
   const code = toCode();
   try { await navigator.clipboard.writeText(code); $('#msg').textContent = 'Respaldo copiado. Guárdalo en WhatsApp.'; }
@@ -1472,9 +1614,9 @@ $('#bkLoad').addEventListener('click', () => {
     let n = 0;
     for (const it of data) {
       if (!it || typeof it.t !== 'string') continue;
-      if (typeof it.url !== 'string' && typeof it.tmdb !== 'number') continue;
+      if (typeof it.url !== 'string' && typeof it.tmdb !== 'number' && typeof it.movie !== 'number') continue;
       if (typeof it.url === 'string' && !/^https?:\/\//i.test(it.url)) continue;   // solo enlaces web
-      if (list.some(x => (it.tmdb && x.tmdb === it.tmdb) || (it.url && x.url === it.url))) continue;
+      if (list.some(x => (it.tmdb && x.tmdb === it.tmdb) || (it.movie && x.movie === it.movie) || (it.url && x.url === it.url))) continue;
       list.push({...it, id:String(uid++)}); n++;
     }
     save(); renderLists(); $('#bkBox').hidden = true;

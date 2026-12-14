@@ -2,7 +2,7 @@
 
 App gratuita y legal de miniseries y minidramas **en español**: catálogo de TMDB con dónde verlas
 gratis en Colombia, capítulos de YouTube y Facebook dentro del propio reproductor de REELFLIX,
-minidramas verticales y un visor para Tubi, Pluto TV, ViX, RTVC Play, Plex y Canela.TV.
+películas, minidramas verticales y un visor para Tubi, Pluto TV, ViX, RTVC Play, Plex y Canela.TV.
 
 - Web: https://leonardorey1.github.io/RELLFLIX/
 - **Forma recomendada de instalar:** abrir la web en Chrome (Android) o Safari (iPhone) y tocar **📲 Instalar**.
