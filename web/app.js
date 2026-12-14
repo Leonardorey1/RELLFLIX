@@ -609,8 +609,8 @@ function dropMovie(tmdbId){
 async function playableInfo(ids){
   ids = ids.filter(id => id && !badVids.has(id));
   const out = {};
-  for (let i = 0; i < ids.length; i += 50) {
-    const v = await ytApi('videos', {part:'snippet,contentDetails,status', id:ids.slice(i, i + 50).join(',')});
+  for (let i = 0; i < ids.length; i += 25) {
+    const v = await ytApi('videos', {part:'snippet,contentDetails,status', id:ids.slice(i, i + 25).join(',')});
     for (const x of v.items || []) {
       const st = x.status || {}, cd = x.contentDetails || {}, sn = x.snippet || {}, rr = cd.regionRestriction || {};
       const lang = sn.defaultAudioLanguage || '';
@@ -666,9 +666,9 @@ async function ytMovies(q){
   }
 }
 async function ytMoviesFresh(q, base, ck){
-  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoSyndicated:'true', videoDuration:'long', q, maxResults:50, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
+  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoSyndicated:'true', videoDuration:'long', q, maxResults:25, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
   const cands = (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || ''}))
-    .filter(v => v.id && !MOV_JUNK.test(norm(v.title)) && !BAD_LANG.test(norm(v.title))).slice(0, 25);
+    .filter(v => v.id && !MOV_JUNK.test(norm(v.title)) && !BAD_LANG.test(norm(v.title)));
   const info = cands.length ? await playableInfo(cands.map(v => v.id)) : {};
   const ok = cands.filter(v => info[v.id] && info[v.id].min >= 60).map(v => ({...v, min:info[v.id].min}));
   const found = new Map();
@@ -738,7 +738,26 @@ const ytCacheSet = (k, v) => {
   catch { ytCachePrune(true); try { localStorage.setItem(YTC + k, s); } catch {} }
 };
 ytCachePrune(false);
+/* Pide a YouTube solo los datos que se usan: las respuestas completas (descripciones, etiquetas)
+   pesan cientos de KB y hacen caer el servidor gratuito ("Failed to fetch") */
+const THUMBS = 'thumbnails(maxres/url,standard/url,high/url,medium/url,default/url)';
+const YT_FIELDS = {
+  search: () => `nextPageToken,items(id(videoId,playlistId),snippet(title,channelTitle,channelId,${THUMBS}))`,
+  videos: parts => 'items(' + ['id',
+    parts.includes('snippet') && 'snippet(title,defaultAudioLanguage,liveBroadcastContent)',
+    parts.includes('contentDetails') && 'contentDetails(duration,regionRestriction,contentRating/ytRating)',
+    parts.includes('status') && 'status(embeddable,privacyStatus)',
+    parts.includes('player') && 'player(embedWidth,embedHeight)'].filter(Boolean).join(',') + ')',
+  playlistItems: parts => 'nextPageToken,items(' + [
+    parts.includes('snippet') && `snippet(title,position,resourceId/videoId,${THUMBS})`,
+    parts.includes('contentDetails') && 'contentDetails/videoId'].filter(Boolean).join(',') + ')',
+};
+let ytNoFields = false;
 async function ytApi(path, params){
+  if (YT_FIELDS[path] && !params.fields && !ytNoFields) {
+    try { return await ytApi(path, {...params, fields:YT_FIELDS[path](String(params.part || '').split(','))}); }
+    catch (e) { if (e.status !== 400) throw e; ytNoFields = true; }   // si YouTube no acepta el filtro, se pide completo
+  }
   if (!HAS_YT()) { const e = new Error('sin clave'); e.reason = 'nokey'; throw e; }
   const u = new URL(YT_KEY ? 'https://www.googleapis.com/youtube/v3/' + path : SERVER + '/yt/' + path);
   if (YT_KEY) u.searchParams.set('key', YT_KEY);
@@ -1089,8 +1108,8 @@ async function miniSearch(q, duration, max = 25){
 const vinfo = {};
 async function audioMap(ids){
   const audio = {};
-  for (let i = 0; i < ids.length; i += 50) {
-    const v = await ytApi('videos', {part:'snippet,player,status', maxHeight:640, id:ids.slice(i, i + 50).join(',')});
+  for (let i = 0; i < ids.length; i += 25) {
+    const v = await ytApi('videos', {part:'snippet,player,status', maxHeight:640, id:ids.slice(i, i + 25).join(',')});
     for (const x of v.items || []) {
       const pl = x.player || {}, w = +pl.embedWidth || 0, h = +pl.embedHeight || 0;
       vinfo[x.id] = {vert:w && h ? h > w : null, ok:!(x.status && x.status.embeddable === false)};
@@ -1853,7 +1872,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 29;
+const APP_V = 30;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;

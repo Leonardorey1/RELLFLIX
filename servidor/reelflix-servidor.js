@@ -18,7 +18,19 @@ const ZONA = 'America/Bogota';
 let tablaLista = false;
 
 export default {
+  // Si algo falla adentro, se responde con el motivo (y con CORS) en vez de caerse sin explicación
   async fetch(req, env) {
+    try { return await manejar(req, env); }
+    catch (e) {
+      const origin = req.headers.get('Origin') || '';
+      return json({error: {errors: [{reason: 'servidor'}], message: String(e && e.message || e)}}, 502,
+        {'Access-Control-Allow-Origin': ORIGINS.includes(origin) ? origin : ORIGINS[0], 'Vary': 'Origin'});
+    }
+  }
+};
+
+async function manejar(req, env) {
+  {
     const origin = req.headers.get('Origin') || '';
     const okOrigin = ORIGINS.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
     const cors = {
@@ -64,13 +76,16 @@ export default {
     const headers = {'Accept': 'application/json'};
     if (kind === 'yt') headers['Referer'] = ORIGINS[0] + '/';
     const r = await fetch(target, {headers});
+    const out = {...cors, 'Content-Type': 'application/json; charset=utf-8', 'X-Cache': 'MISS'};
+    // Respuestas muy grandes: se pasan tal cual, sin leerlas ni guardarlas (evita pasar el límite gratuito)
+    if (+(r.headers.get('Content-Length') || 0) > 2e5) return new Response(r.body, {status: r.status, headers: out});
     const body = await r.text();
-    if (r.ok && env.CACHE && body.length < 2e6) {
+    if (r.ok && env.CACHE && body.length < 2e5) {
       try { await env.CACHE.put(ck, body, {expirationTtl: TTL[kind]}); } catch {}
     }
-    return new Response(body, {status: r.status, headers: {...cors, 'Content-Type': 'application/json; charset=utf-8', 'X-Cache': 'MISS'}});
+    return new Response(body, {status: r.status, headers: out});
   }
-};
+}
 
 /* ---------- Contador de uso ---------- */
 async function tabla(env) {
