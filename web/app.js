@@ -1717,7 +1717,34 @@ const hideSplash = () => { const s = $('#splash'); if (!s) return; s.classList.a
 Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeout(hideSplash, 150));
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
+const APP_V = 27;
+let swReg = null, updLast = 0, updReady = false;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;
+function showUpdBar(){
+  if (!updReady || $('#updBar') || busyPlaying()) return;
+  const b = document.createElement('div'); b.id = 'updBar'; b.className = 'updbar';
+  b.innerHTML = '<span>Hay una versión nueva</span><button class="btn p sm" type="button">Actualizar</button>';
+  b.querySelector('button').onclick = () => { b.querySelector('button').textContent = 'Actualizando…'; location.reload(); };
+  document.body.appendChild(b);
+}
+async function checkUpdate(manual){
+  updLast = Date.now();
+  try { swReg && swReg.update().catch(() => {}); } catch (_) {}
+  try {
+    const r = await fetch('index.html?u=' + Date.now(), { cache: 'no-store' });
+    const m = (await r.text()).match(/versión web (\d+)/);
+    const v = m ? +m[1] : 0;
+    if (v > APP_V) { updReady = true; showUpdBar(); if (manual && busyPlaying()) toast('Hay una versión nueva'); }
+    else if (manual) toast('Ya tienes la última versión (' + APP_V + ')');
+  } catch (_) { if (manual) toast('Sin conexión. Intenta más tarde.'); }
+}
+setTimeout(checkUpdate, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - updLast > 300000) checkUpdate(); });
+addEventListener('hashchange', () => setTimeout(showUpdBar, 300));
+new MutationObserver(() => setTimeout(showUpdBar, 300)).observe($('#feed'), { attributes: true, attributeFilter: ['hidden'] });
+$('#updCheck').addEventListener('click', () => checkUpdate(true));
 // Contador: una vez al día por celular (así "abrir" = personas distintas que usaron la app ese día)
 try {
   const SK = 'reelflix-stat', d = new Date().toLocaleDateString('sv'), last = localStorage.getItem(SK);

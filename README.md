@@ -22,6 +22,11 @@ películas, minidramas verticales y un visor para Tubi, Pluto TV, ViX, RTVC Play
 Edita cualquier archivo de `web/` (ícono del lápiz en GitHub) y guarda. En 1–2 minutos
 todos los teléfonos ven la versión nueva al abrir la app. No hay que reinstalar nada.
 
+Al publicar una versión nueva, sube el número en `index.html` ("versión web N" y `?v=N`)
+y en `APP_V` de `web/app.js`. La app instalada revisa la versión al abrirse y al volver
+a primer plano, y muestra **"Hay una versión nueva · Actualizar"**. También se puede
+revisar a mano en *Mi lista → ⚙️ Ajustes → Buscar actualización*.
+
 ## Nota sobre la firma
 
 El APK se firma con una clave de prueba que GitHub genera en cada compilación. Si cambias
