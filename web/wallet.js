@@ -82,13 +82,13 @@ window.Wallet = (() => {
   function dailyBtn(cls){
     const d = dailyStatus();
     return d.available
-      ? `<button type="button" class="btn p ${cls}" data-wdaily>🎁 Reclamar premio diario +${d.amount}</button>`
-      : `<button type="button" class="btn b ${cls}" disabled>🎁 Mañana: +${d.tomorrow} (racha de ${d.day} día${d.day > 1 ? 's' : ''})</button>`;
+      ? `<button type="button" class="btn p ${cls}" data-wdaily>🎁 +${d.amount} hoy</button>`
+      : `<button type="button" class="btn b ${cls}" disabled>🎁 Mañana +${d.tomorrow}</button>`;
   }
   function adBtn(cls){
     const n = adsLeft();
-    return n ? `<button type="button" class="btn b ${cls}" data-wad>📺 Ver anuncio: +${AD_COINS} monedas (quedan ${n})</button>`
-             : `<button type="button" class="btn b ${cls}" disabled>📺 Anuncios de hoy agotados</button>`;
+    return n ? `<button type="button" class="btn b ${cls}" data-wad>📺 Anuncio +${AD_COINS} (${n})</button>`
+             : `<button type="button" class="btn b ${cls}" disabled>📺 Sin anuncios hoy</button>`;
   }
   function toast(t){
     const el = document.createElement('div'); el.className = 'wtoast'; el.textContent = t;
@@ -148,10 +148,10 @@ window.Wallet = (() => {
       return `<div class="paywall"><div class="pwbox">
         <div class="pwlock">🔒</div>
         <b>Capítulo ${ep.n} bloqueado</b>
-        <p>Los capítulos 1 al ${FREE_EPS} son gratis. Desbloquea este para seguir viendo ${esc(serie.name)}.</p>
-        <button type="button" class="btn p" data-unlock ${enough ? '' : 'disabled'}>Desbloquear por ${EP_COST} monedas</button>
-        <small class="pwbal">${enough ? `Tienes ${w.coins} monedas` : `Tienes ${w.coins} monedas · te faltan ${EP_COST - w.coins}`}</small>
-        <button type="button" class="btn b" data-ad>Ver anuncio publicitario</button>
+        <p>Del 1 al ${FREE_EPS} son gratis.</p>
+        <button type="button" class="btn p" data-unlock ${enough ? '' : 'disabled'}>Desbloquear · ${EP_COST} 🪙</button>
+        <small class="pwbal">${enough ? `Tienes ${w.coins} 🪙` : `Te faltan ${EP_COST - w.coins} 🪙`}</small>
+        <button type="button" class="btn b" data-ad>Ver anuncio</button>
         ${dailyStatus().available ? dailyBtn('sm') : ''}
       </div></div>`;
     },
@@ -161,8 +161,7 @@ window.Wallet = (() => {
       return `<h2>Monedas Reelflix</h2>
         <p class="coins">🪙 <b class="wcoins">${w.coins}</b> monedas · ${Object.keys(w.unlocked).length} capítulos desbloqueados</p>
         <div class="wearn">${dailyBtn('sm')}${adBtn('sm')}</div>
-        <p>En las series REELFLIX los capítulos 1 al ${FREE_EPS} son gratis; los siguientes cuestan ${EP_COST} monedas o un anuncio.
-        Reclama el premio diario todos los días seguidos y sube hasta ${DAILY[DAILY.length - 1]} monedas.</p>
+        <p>Cap. 1–${FREE_EPS} gratis; luego ${EP_COST} 🪙 o un anuncio.</p>
         ${w.history.length ? `<ul class="hist">${w.history.slice(0, 8).map(h => `<li><span>${esc(h.why)}</span><em>${h.d > 0 ? '+' + h.d : h.d < 0 ? h.d : 'pase'} · ${when(h.at)}</em></li>`).join('')}</ul>` : ''}`;
     },
     /* ---- Respaldo ---- */

@@ -83,7 +83,7 @@ function apiFail(e){
   apiBroken = true;
   if (e && (e.status === 401 || e.status === 'nokey')) { keySetup(e.status === 401); return; }
   const w = $('#apiWarn');
-  w.textContent = 'No se pudo cargar el catálogo de series. Revisa tu conexión a internet y vuelve a abrir la app.';
+  w.textContent = 'No se pudo cargar el catálogo. Revisa tu internet.';
   w.hidden = false;
 }
 function keySetup(bad){
@@ -108,6 +108,7 @@ $('#keyForm').addEventListener('submit', e => {
   if (!saveKey($('#keyIn').value)) $('#keyMsg').textContent = 'Esa clave no tiene el formato correcto: debe tener 32 letras y números, sin espacios.';
 });
 $('#keyChange').addEventListener('click', () => { apiBroken = false; keySetup(false); go('inicio'); setTimeout(() => $('#keyIn').focus(), 100); });
+let seasonEps = [];
 const discover = (p, page = 1) => tmdb('/discover/tv', {sort_by:'popularity.desc', without_genres:NOISE, include_adult:'false', with_original_language:'es', page, ...p});
 
 /* ---------- Mi lista (datos) ---------- */
@@ -167,7 +168,7 @@ function show(v){
   if (v === 'ver' && !playing) startPlayer(current);
   if (IN_APP) $('#extLink').textContent = '¿No carga? Ábrelo en el visor de REELFLIX ↗';
   if (sec === 'serie') loadSerie(+v.slice(6));
-  if (v === 'buscar') { $('#bTitle').textContent = 'Buscar'; if ($('#q').value.trim()) doSearch($('#q').value); else { $('#sRes').innerHTML = ''; $('#sExt').hidden = true; $('#ytSearch').innerHTML = ''; } setTimeout(() => $('#q').focus({preventScroll:true}), 50); }
+  if (v === 'buscar') { $('#bTitle').textContent = 'Buscar'; if ($('#q').value.trim()) doSearch($('#q').value); else { $('#sRes').innerHTML = ''; $('#ytSearch').innerHTML = ''; } setTimeout(() => $('#q').focus({preventScroll:true}), 50); }
   if (v.startsWith('genero-')) loadGenre(+v.slice(7));
   if (v === 'mini') loadMini();
 }
@@ -234,31 +235,13 @@ function buildRows(){
   });
 }
 
-/* ---------- Plataformas y géneros ---------- */
-$('#platforms').innerHTML = PLATFORMS.map(p => `
-  <a class="tile" href="${p.url}" target="_blank" rel="noopener">
-    <div class="bgc" style="background:${grad(p.g[0], p.g[1])}"></div>
-    <div class="nm">${esc(p.n)}</div>
-    <div class="ft"><span>${esc(p.d)}</span><span>${p.inApp || IN_APP ? 'Ver en REELFLIX' : 'App oficial'}</span></div>
-  </a>`).join('');
-$('#genres').innerHTML = CATS.map((c, i) => `
-  <button class="tile tall" data-g="${i}">
-    <div class="bgc" style="background:${grad(c.c, '#040a17')}"></div>
-    <div class="nm">${esc(c.t)}</div>
-  </button>`).join('');
 
 /* ---------- Búsqueda ---------- */
-function platformChips(q){
-  $('#results').innerHTML = PLATFORMS.map(p =>
-    `<a href="${esc(p.s ? p.s(q) : p.url)}" target="_blank" rel="noopener">${p.s ? 'Buscar en' : 'Abrir'} ${esc(p.n)} →</a>`).join('');
-  $('#sExt').hidden = false;
-}
 let searchSeq = 0;
 async function doSearch(q){
   q = q.trim(); if (q.length < 2) return;
   const seq = ++searchSeq;
   $('#bTitle').textContent = 'Buscar';
-  platformChips(q);
   ytSearchBlock(q);
   $('#sRes').innerHTML = `<div class="pgrid">${skeleton(6)}</div>`;
   try {
@@ -267,11 +250,11 @@ async function doSearch(q){
     const items = clean(r.results);
     $('#sRes').innerHTML = items.length
       ? `<div class="pgrid">${items.map(s => posterHTML(s)).join('')}</div>`
-      : `<div class="empty">No encontré series con “${esc(q)}”. Prueba con otro nombre o búscala en las plataformas.</div>`;
+      : `<div class="empty">No hay series con “${esc(q)}”.</div>`;
   } catch (e) {
     if (seq !== searchSeq) return;
     apiFail(e);
-    $('#sRes').innerHTML = '<div class="empty">El catálogo no está disponible ahora. Puedes buscar directamente en las plataformas:</div>';
+    $('#sRes').innerHTML = '<div class="empty">Catálogo no disponible. Intenta de nuevo.</div>';
   }
 }
 const liveSearch = debounce(q => { if (view === 'buscar') doSearch(q); }, 400);
@@ -283,7 +266,6 @@ async function loadGenre(i, more){
   const c = CATS[i]; if (!c) return go('buscar');
   if (!more) { genreIdx = i; genrePage = 1; $('#sRes').innerHTML = `<div class="pgrid">${skeleton(12)}</div>`; }
   $('#bTitle').textContent = c.t;
-  $('#sExt').hidden = true;
   $('#ytSearch').innerHTML = '';
   try {
     const r = await discover(c.p, genrePage);
@@ -297,8 +279,8 @@ async function loadGenre(i, more){
       $('#sRes').insertAdjacentHTML('beforeend', '<div class="acts" style="justify-content:center;margin-top:18px"><button class="btn b" id="moreBtn">Cargar más</button></div>');
       $('#moreBtn').onclick = () => { genrePage++; loadGenre(i, true); };
     }
-    if (!grid.children.length) $('#sRes').innerHTML = '<div class="empty">No hay series en esta categoría por ahora.</div>';
-  } catch (e) { apiFail(e); $('#sRes').innerHTML = '<div class="empty">El catálogo no está disponible ahora.</div>'; }
+    if (!grid.children.length) $('#sRes').innerHTML = '<div class="empty">Sin series por ahora.</div>';
+  } catch (e) { apiFail(e); $('#sRes').innerHTML = '<div class="empty">Catálogo no disponible.</div>'; }
 }
 
 /* ---------- Ficha de serie ---------- */
@@ -317,19 +299,31 @@ const uniq = arr => { const seen = new Set(); return arr.filter(p => !seen.has(p
 function provHTML(arr, title, jw, free){
   return `<div class="prov">${arr.map(p => `<a class="${free ? 'free' : ''}" href="${esc(provLink(p, title, jw))}" target="_blank" rel="noopener">
     ${p.logo_path ? `<img src="${esc(img('w92', p.logo_path))}" alt="" loading="lazy">` : ''}
-    <span>${esc(p.provider_name)}<small>${free ? '<span class="g">Gratis</span> · con anuncios' : 'Con suscripción'}</small></span></a>`).join('')}</div>`;
+    <span>${esc(p.provider_name)}</span></a>`).join('')}</div>`;
 }
 function renderSerieCta(d){
   const it = byTmdb(d.id);
   const trailer = pickTrailer(d);
   const canPlay = it && it.url && embed(it.url);
+  const capN = it && (it.n || (it.ep != null ? it.ep + 1 : 0));
+  const resume = canPlay && (it.time > 5 || capN);
   $('#dCta').innerHTML = [
-    canPlay ? `<button class="btn w" data-play="${esc(it.id)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> ${it.time > 5 || it.ep ? 'Seguir viendo' : 'Ver ahora'}</button>` : '',
-    trailer ? `<button class="btn ${canPlay ? 'b' : 'w'}" id="dTr">▶ Tráiler</button>` : '',
-    `<button class="btn b" id="dAdd">${it ? '✓ En mi lista' : '+ Mi lista'}</button>`
+    `<button class="btn w" id="dPlay"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> ${resume ? 'Seguir' + (capN ? ' · Cap. ' + capN : '') : 'Ver'}</button>`,
+    trailer ? `<button class="btn b" id="dTr">Tráiler</button>` : '',
+    `<button class="btn b" id="dAdd">${it ? '✓ Mi lista' : '+ Mi lista'}</button>`
   ].join('');
-  $('#dAdd').onclick = () => { const on = toggleList(d); $('#dAdd').textContent = on ? '✓ En mi lista' : '+ Mi lista'; renderSerieCta(d); };
+  $('#dAdd').onclick = () => { const on = toggleList(d); $('#dAdd').textContent = on ? '✓ Mi lista' : '+ Mi lista'; renderSerieCta(d); };
   if (trailer) $('#dTr').onclick = () => playTrailer(trailer);
+  $('#dPlay').onclick = () => {
+    const cur = byTmdb(d.id);
+    if (cur && cur.url && embed(cur.url)) {   // seguir donde iba
+      pendingCtx = cur.n && cur.sn === curSeason && seasonEps.length ? {d, season:cur.sn, n:cur.n, eps:seasonEps} : null;
+      play(cur.id); return;
+    }
+    const first = ((d.seasons || []).find(s => s.season_number > 0) || {}).season_number || 1;
+    const n = first === curSeason && seasonEps.length ? seasonEps[0].n : 1;
+    playEpisode(d, first, n, $('#dPlay'));
+  };
 }
 function pickTrailer(d){
   const v = ((d.videos && d.videos.results) || []).filter(x => x.site === 'YouTube' && /Trailer|Teaser/.test(x.type));
@@ -350,8 +344,8 @@ async function loadSerie(id){
   $('#dPoster').hidden = true;
   $('#dTitle').textContent = 'Cargando…';
   for (const s of ['#dBadge', '#dMeta', '#dCta', '#dOverview', '#dProv', '#dSeasons', '#dEps', '#dCast', '#dSim', '#dMsg', '#ytBox']) $(s).innerHTML = '';
-  ytState = null;
-  $('#dUrl').value = '';
+  ytState = null; seasonEps = [];
+  $('#dYtWrap').hidden = true;
   let d;
   try {
     d = await tmdb('/tv/' + id, {append_to_response:'videos,credits,recommendations,watch/providers', include_video_language:'es'});
@@ -364,11 +358,11 @@ async function loadSerie(id){
   }
   if (seq !== serieSeq) return;
   const spanish = d.original_language === 'es';
-  for (const w of ['#dProvWrap', '#dYtWrap', '#dSeasonsWrap', '#dCastWrap', '#dSimWrap']) $(w).hidden = !spanish;
+  for (const w of ['#dProvWrap', '#dSeasonsWrap', '#dCastWrap', '#dSimWrap']) $(w).hidden = !spanish;
   if (!spanish) {
     serieData = null;
     $('#dTitle').textContent = d.name;
-    $('#dOverview').textContent = 'Esta serie no tiene audio original en español, por eso REELFLIX no la muestra.';
+    $('#dOverview').textContent = 'Esta serie no es hablada en español.';
     $('#dCta').innerHTML = `<button class="btn w" data-v="inicio">Volver al inicio</button>` + (byTmdb(d.id) ? `<button class="btn b" id="dRm">Quitar de mi lista</button>` : '');
     if ($('#dRm')) $('#dRm').onclick = () => { list = list.filter(i => i.tmdb !== d.id); save(); renderLists(); $('#dRm').remove(); };
     return;
@@ -388,7 +382,6 @@ async function loadSerie(id){
 
   const wp = (d['watch/providers'] && d['watch/providers'].results && d['watch/providers'].results[REGION]) || {};
   const free = uniq([...(wp.free || []), ...(wp.ads || [])]);
-  const sub = uniq(wp.flatrate || []);
   $('#dBadge').innerHTML = `<i>R</i> ${d.type === 'Miniseries' ? 'MINISERIE' : 'SERIE'}${free.length ? ' · <span style="color:var(--free)">GRATIS EN COLOMBIA</span>' : ''}`;
   const seasons = (d.seasons || []).filter(s => s.season_number > 0);
   $('#dMeta').innerHTML = [
@@ -399,17 +392,18 @@ async function loadSerie(id){
     d.number_of_episodes ? `<span>${d.number_of_episodes} capítulos</span>` : '',
     ...(d.genres || []).slice(0, 3).map(g => `<span class="chip">${esc(g.name)}</span>`)
   ].join('');
-  $('#dOverview').textContent = d.overview || 'Esta serie aún no tiene sinopsis en español.';
+  const ov = $('#dOverview');
+  ov.textContent = d.overview || '';
+  $('#ovMore')?.remove();
+  ov.classList.toggle('clamp', (d.overview || '').length > 170);
+  if (ov.classList.contains('clamp')) { ov.insertAdjacentHTML('afterend', '<button class="ovmore" type="button" id="ovMore">Más</button>'); }
   renderSerieCta(d);
   renderYt(d);
 
-  const yt = `<button class="btn b sm" id="dYtJump" type="button">▶ Ver capítulos de YouTube aquí</button>`;
-  $('#dProv').innerHTML =
-    (free.length ? provHTML(free, d.name, wp.link, true)
-      : `<p class="lead" style="margin-bottom:10px">Según JustWatch, ahora no está gratis en Colombia en ninguna plataforma. Puede que la encuentres en YouTube.</p>`)
-    + (sub.length ? `<h3 style="font-size:15px;margin:18px 0 8px;color:var(--mute)">Con suscripción</h3>${provHTML(sub, d.name, wp.link, false)}` : '')
-    + `<div class="acts" style="margin-top:14px">${yt}</div>`;
-  $('#dYtJump').onclick = () => { $('#dYtWrap').scrollIntoView({behavior:'smooth', block:'start'}); renderYt(d, {search:HAS_YT()}); };
+  $('#dProvWrap').hidden = !free.length;
+  $('#dProv').innerHTML = free.length ? provHTML(free, d.name, wp.link, true) : '';
+  const linked = byTmdb(d.id), le = linked && linked.url && embed(linked.url);
+  if (le && le.list) $('#dYtWrap').hidden = false;   // ya eligió una lista de YouTube: se muestra
 
   $('#dSeasonsWrap').hidden = !seasons.length;
   $('#dSeasons').innerHTML = seasons.map((s, i) => `<button data-season="${s.season_number}" aria-current="${i === 0}">${esc(s.name || 'Temporada ' + s.season_number)}</button>`).join('');
@@ -423,6 +417,9 @@ async function loadSerie(id){
   $('#dSimWrap').hidden = !sim.length;
   $('#dSim').innerHTML = sim.map(s => posterHTML(s)).join('');
 }
+$('#v-serie').addEventListener('click', e => {
+  if (e.target.id === 'ovMore' || e.target.id === 'dOverview') { $('#dOverview').classList.remove('clamp'); $('#ovMore')?.remove(); }
+});
 $('#dSeasons').addEventListener('click', e => {
   const b = e.target.closest('[data-season]'); if (!b || !serieData) return;
   for (const x of $('#dSeasons').children) x.setAttribute('aria-current', x === b);
@@ -435,29 +432,15 @@ async function loadSeason(id, n, seq){
   try {
     const s = await tmdb(`/tv/${id}/season/${n}`);
     if (seq !== serieSeq) return;
-    $('#dEps').innerHTML = (s.episodes || []).map(ep => `<div class="epi">
+    seasonEps = (s.episodes || []).map(ep => ({n:ep.episode_number, name:ep.episode_number + '. ' + (ep.name || 'Capítulo ' + ep.episode_number)}));
+    $('#dEps').innerHTML = (s.episodes || []).map(ep => `<div class="epi" role="button" tabindex="0" data-epplay="${+ep.episode_number}">
       <div class="st" style="${ep.still_path ? `background-image:url(&quot;${esc(img('w300', ep.still_path))}&quot;)` : ''}"></div>
       <div><b>${ep.episode_number}. ${esc(ep.name || 'Capítulo ' + ep.episode_number)}</b>
-        <small>${ep.runtime ? ep.runtime + ' min' : ''}${ep.air_date ? (ep.runtime ? ' · ' : '') + esc(ep.air_date) : ''}</small>
-        ${ep.overview ? `<p>${esc(ep.overview)}</p>` : ''}
-        <div class="acts"><button class="btn p sm" type="button" data-epplay="${+ep.episode_number}">▶ Ver aquí</button><small class="epst"></small></div>
-      </div></div>`).join('') || '<div class="empty">Sin capítulos registrados.</div>';
-  } catch { if (seq === serieSeq) $('#dEps').innerHTML = '<div class="empty">No se pudieron cargar los capítulos.</div>'; }
+        <small>${ep.runtime ? ep.runtime + ' min' : ''}</small>
+        <span class="ple">▶ Ver</span></div></div>`).join('') || '<div class="empty">Sin capítulos.</div>';
+    if (serieData) renderSerieCta(serieData);
+  } catch { if (seq === serieSeq) $('#dEps').innerHTML = '<div class="empty">No cargaron los capítulos.</div>'; }
 }
-$('#dLink').addEventListener('submit', e => {
-  e.preventDefault();
-  const d = serieData; if (!d) return;
-  const url = $('#dUrl').value.trim();
-  try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) throw 0; } catch { $('#dMsg').textContent = 'Ese enlace no es válido. Debe empezar con https://'; return; }
-  let it = byTmdb(d.id);
-  if (!it) { toggleList(d); it = byTmdb(d.id); }
-  it.url = url; it.ep = undefined; it.time = 0; it.dur = 0;
-  save();
-  $('#dMsg').textContent = embed(url) ? 'Listo. Toca “Ver ahora” para verla aquí.' : 'Guardado. Ese enlace se abrirá en su plataforma.';
-  $('#dUrl').value = '';
-  renderSerieCta(d);
-  window.scrollTo({top:0, behavior:'smooth'});
-});
 
 /* ---------- Capítulos automáticos de YouTube ---------- */
 const YKEY = 'reelflix-yt';
@@ -581,20 +564,18 @@ async function renderYt(d, opts = {}){
   }
   let pls = ytCacheGet('s2-' + d.id);
   if (!pls && !opts.search) {
-    box.innerHTML = `<p class="lead" style="margin-bottom:10px">Busca la lista con todos los capítulos y míralos aquí, sin salir de REELFLIX.</p>
-      <button class="btn w" id="ytGo" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> Buscar capítulos en YouTube</button>`;
+    box.innerHTML = `<button class="btn w" id="ytGo" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> Buscar lista de capítulos</button>`;
     $('#ytGo').onclick = () => renderYt(d, {search:true});
     return;
   }
   if (!pls) {
-    box.innerHTML = '<div class="empty">Buscando capítulos en YouTube…</div>';
+    box.innerHTML = '<div class="empty">Buscando…</div>';
     try { pls = await findPlaylists(d); ytCacheSet('s2-' + d.id, pls); }
     catch (e) { if (seq === serieSeq) ytError(d, e); return; }
     if (seq !== serieSeq) return;
   }
   if (!pls.length) {
-    box.innerHTML = `<div class="empty">No encontré una lista con los capítulos de “${esc(d.name)}” en YouTube.</div>
-      <p class="small">Prueba el botón “▶ Ver aquí” de cada capítulo, más abajo: busca los capítulos uno por uno.</p>
+    box.innerHTML = `<div class="empty">No hay lista de “${esc(d.name)}” en YouTube.</div>
       <div class="acts"><button class="btn b sm" id="ytAgain" type="button">Buscar de nuevo</button></div>`;
     $('#ytAgain').onclick = () => { try { localStorage.removeItem(YTC + 's2-' + d.id); } catch {} renderYt(d, {search:true}); };
     return;
@@ -624,9 +605,8 @@ function drawYt(){
         <div class="th" style="${e.thumb ? `background-image:url(&quot;${esc(e.thumb)}&quot;)` : ''}"></div>
         <span><b>${e.pos + 1}.</b> ${esc(e.title)}</span></button>`).join('')}</div>` : '<div class="empty">Esta lista no tiene videos disponibles.</div>')
       : '<div class="empty">Cargando capítulos…</div>'}
-    ${pls.length > 1 ? `<p class="small">¿No es la serie correcta? Prueba otra lista encontrada:</p>
-      <div class="alt">${pls.map(x => `<button data-ypl="${esc(x.id)}" aria-current="${x.id === sel}" title="${esc(x.title)}">${esc(x.title)} · ${x.count}</button>`).join('')}</div>` : ''}
-    <p class="small">Son videos subidos a YouTube por sus canales; REELFLIX los muestra con el reproductor oficial de YouTube. Si un capítulo no carga, su dueño no permite verlo fuera de YouTube y se pasará al siguiente.</p>`;
+    ${pls.length > 1 ? `<p class="small">Otras listas:</p>
+      <div class="alt">${pls.map(x => `<button data-ypl="${esc(x.id)}" aria-current="${x.id === sel}" title="${esc(x.title)}">${esc(x.title)} · ${x.count}</button>`).join('')}</div>` : ''}`;
 }
 $('#ytBox').addEventListener('click', e => {
   if (!ytState) return;
@@ -649,23 +629,23 @@ function playYtEp(i){
 const ytBadKey = e => { const r = e && e.reason; return r === 'keyInvalid' || r === 'badRequest' || r === 'API_KEY_INVALID' || r === 'accessNotConfigured'; };
 function ytErrMsg(e){
   const r = e && e.reason;
-  if (ytBadKey(e)) return 'La clave de YouTube no funciona. Cámbiala en Mi lista → Cambiar clave de YouTube.';
-  return /quota|rateLimit|dailyLimit/i.test(r || '') ? 'Se acabaron las búsquedas gratuitas de YouTube por hoy. Vuelve mañana.'
-    : r === 'network' ? 'No hay conexión con YouTube. Revisa tu internet.' : 'YouTube no respondió bien. Inténtalo de nuevo en un momento.';
+  if (ytBadKey(e)) return 'La clave de YouTube no funciona.';
+  return /quota|rateLimit|dailyLimit/i.test(r || '') ? 'YouTube agotó las búsquedas de hoy. Vuelve mañana.'
+    : r === 'network' ? 'Sin conexión.' : 'YouTube no respondió. Intenta de nuevo.';
 }
 function ytError(d, e){
   const r = e && e.reason;
   if (r === 'keyInvalid' || r === 'badRequest' || r === 'API_KEY_INVALID' || r === 'accessNotConfigured' || r === 'forbidden' && e.status === 403 && !/quota/i.test(r)) { renderYt(d, {bad:true}); return; }
   const msg = /quota|rateLimit|dailyLimit/i.test(r || '')
-    ? 'Se acabaron las búsquedas gratuitas de YouTube por hoy. Vuelve mañana, o pega un enlace a mano abajo.'
-    : r === 'network' ? 'No hay conexión con YouTube. Revisa tu internet.' : 'YouTube no respondió bien. Inténtalo de nuevo en un momento.';
+    ? 'YouTube agotó las búsquedas de hoy. Vuelve mañana.'
+    : r === 'network' ? 'Sin conexión.' : 'YouTube no respondió. Intenta de nuevo.';
   $('#ytBox').innerHTML = `<div class="empty">${msg}</div><div class="acts"><button class="btn b sm" id="ytRetry" type="button">Reintentar</button></div>`;
   $('#ytRetry').onclick = () => renderYt(d, {search:true});
 }
 $('#ytKeyChange').addEventListener('click', () => {
   try { localStorage.removeItem(YKEY); } catch {}
   YT_KEY = '';
-  $('#msg').textContent = 'Listo. Abre cualquier serie y pega tu nueva clave de YouTube en “Capítulos en YouTube”.';
+  $('#msg').textContent = 'Listo. Pega tu nueva clave en una serie.';
   $('#msg').scrollIntoView({block:'center'});
 });
 
@@ -728,41 +708,43 @@ async function prepEpisode(d, season, n){
     it.label = label;
     it.alts = (m.alts || []).slice();   // otras copias por si el dueño bloquea esta
   }
+  it.sn = season; it.n = n;
   save();
   return it;
 }
-$('#dEps').addEventListener('click', async e => {
-  const btn = e.target.closest('[data-epplay]'); if (!btn || !serieData) return;
-  const d = serieData, n = +btn.dataset.epplay, season = curSeason;
-  const st = btn.parentElement.querySelector('.epst');
-  if (!HAS_YT()) {
-    renderYt(d);
-    $('#dYtWrap').scrollIntoView({behavior:'smooth', block:'start'});
-    $('#dMsg').textContent = 'Primero pega tu clave de YouTube aquí arriba; luego toca otra vez “▶ Ver aquí”.';
-    return;
-  }
-  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Buscando…'; st.textContent = '';
+/* Ver un capítulo: lo busca y lo abre; si no aparece, muestra las opciones de YouTube */
+let busyEp = false;
+function showYtPlanB(d){ $('#dYtWrap').hidden = false; renderYt(d); setTimeout(() => $('#dYtWrap').scrollIntoView({behavior:'smooth', block:'start'}), 50); }
+async function playEpisode(d, season, n, el){
+  if (busyEp) return;
+  if (!HAS_YT()) { showYtPlanB(d); return; }
+  busyEp = true;
+  const lab = (el && el.querySelector('.ple')) || el, old = lab && lab.innerHTML;
+  if (lab) lab.textContent = 'Buscando…';
   try {
     const it = await prepEpisode(d, season, n);
-    if (!it) { st.textContent = ' No encontré este capítulo en español en YouTube.'; toast(`No encontré el capítulo ${n} en español en YouTube. Prueba con otro capítulo o con “Buscar capítulos en YouTube”.`); return; }
-    pendingCtx = {d, season, n, eps:[...$('#dEps').querySelectorAll('[data-epplay]')].map(b => ({n:+b.dataset.epplay, name:(b.closest('.epi').querySelector('b') || {}).textContent || 'Capítulo ' + b.dataset.epplay}))};
+    if (!it) { toast(`No se encontró el capítulo ${n}.`); showYtPlanB(d); return; }
+    pendingCtx = {d, season, n, eps:season === curSeason && seasonEps.length ? seasonEps : [{n, name:'Capítulo ' + n}]};
     play(it.id);
-  } catch (err) {
-    st.textContent = ' ' + ytErrMsg(err); toast(ytErrMsg(err));
-  } finally { btn.disabled = false; btn.textContent = old; }
+  } catch (err) { toast(ytErrMsg(err)); }
+  finally { busyEp = false; if (lab) lab.innerHTML = old; }
+}
+$('#dEps').addEventListener('click', e => {
+  const row = e.target.closest('[data-epplay]'); if (!row || !serieData) return;
+  playEpisode(serieData, curSeason, +row.dataset.epplay, row);
 });
+$('#dEps').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-epplay]')) { e.preventDefault(); e.target.click(); } });
 
 /* ---------- Videos de YouTube en el buscador ---------- */
 function ytSearchBlock(q){
   const box = $('#ytSearch');
-  box.innerHTML = `<h2>Videos en YouTube</h2>
-    <button class="btn w sm" type="button" id="ytSBtn">▶ Buscar “${esc(q)}” en YouTube aquí</button><div id="ytSRes"></div>`;
+  box.innerHTML = `<button class="btn b sm" type="button" id="ytSBtn" style="margin-top:14px">▶ Buscar en YouTube</button><div id="ytSRes"></div>`;
   $('#ytSBtn').onclick = () => ytSearch(q);
 }
 async function ytSearch(q){
   const out = $('#ytSRes');
   if (!HAS_YT()) { out.innerHTML = ytKeyCard(false); bindYtKey(out, () => ytSearch(q)); return; }
-  out.innerHTML = '<div class="empty">Buscando en YouTube…</div>';
+  out.innerHTML = '<div class="empty">Buscando…</div>';
   try {
     const r = await ytApi('search', {part:'snippet', type:'video,playlist', q, maxResults:12, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
     const items = (r.items || []).map(i => ({vid:i.id && i.id.videoId, pl:i.id && i.id.playlistId, title:(i.snippet && i.snippet.title) || '', ch:(i.snippet && i.snippet.channelTitle) || '',
@@ -771,7 +753,7 @@ async function ytSearch(q){
     out.innerHTML = items.length ? `<div class="yteps">${items.map(x => `<button class="ytep" type="button" data-yurl="${esc(x.vid ? 'https://www.youtube.com/watch?v=' + x.vid : 'https://www.youtube.com/playlist?list=' + x.pl)}" data-ytitle="${esc(x.title)}">
         <div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
         <span><b>${x.pl ? 'Lista' : 'Video'}</b> ${esc(x.title)}<br><small>${esc(x.ch)}</small></span></button>`).join('')}</div>`
-      : '<div class="empty">No encontré videos en español con ese nombre.</div>';
+      : '<div class="empty">Sin videos en español.</div>';
   } catch (e) {
     if (ytBadKey(e)) { out.innerHTML = ytKeyCard(true); bindYtKey(out, () => ytSearch(q)); }
     else out.innerHTML = `<div class="empty">${ytErrMsg(e)}</div>`;
@@ -908,7 +890,7 @@ function ownHTML(){
     <div class="wearn mini">${Wallet.dailyBtn('sm')}${Wallet.adBtn('sm')}</div><div class="vgrid">${OWN.map((g, i) => {
     const pr = miniProg[g.key];
     return `<button class="vtile own" type="button" data-own="${i}" style="${g.thumb ? `background-image:url(&quot;${esc(g.thumb)}&quot;)` : ''}">
-      <i>${esc(pr ? `Sigue en el cap. ${pr.n}` : `${g.eps.length} capítulos`)}</i><span>${esc(g.name)}<br><small style="font-weight:400">${esc(g.ch || '')}</small></span></button>`;
+      <i>${esc(pr ? `Cap. ${pr.n}` : `${g.eps.length} cap.`)}</i><span>${esc(g.name)}<br><small style="font-weight:400">${esc(g.ch || '')}</small></span></button>`;
   }).join('')}</div>`;
 }
 async function loadMini(next){
@@ -921,7 +903,7 @@ async function loadMini(next){
   if (!data) {
     if (miniLoading) return;
     miniLoading = true;
-    box.innerHTML = '<div class="empty">Buscando minidramas en español…</div>';
+    box.innerHTML = '<div class="empty">Buscando minidramas…</div>';
     try {
       const set = MINI_SETS[miniSet];
       const [sh, lg] = await Promise.all([miniSearch(set.s, 'short', 50), miniSearch(set.l, 'long')]);
@@ -943,23 +925,39 @@ function renderMini(){
   const box = $('#miniBox');
   const card = (g, i) => {
     const pr = miniProg[g.key];
-    const badge = pr ? `Sigue en el cap. ${pr.n}` : `${g.eps.length > 1 ? 'Desde el cap. ' + g.eps[0].n : 'Cap. ' + g.eps[0].n}`;
+    const badge = `Cap. ${pr ? pr.n : g.eps[0].n}`;
     return `<button class="vtile" type="button" data-ser="${i}" style="${g.thumb ? `background-image:url(&quot;${esc(g.thumb)}&quot;)` : ''}">
       <i>${esc(badge)}</i><span>${esc(g.name)}<br><small style="font-weight:400">${esc(g.ch)}</small></span></button>`;
   };
   const cont = miniSeries.map((g, i) => [g, i]).filter(([g]) => miniProg[g.key]).sort((a, b) => miniProg[b[0].key].at - miniProg[a[0].key].at);
   box.innerHTML = ownHTML() +
     (cont.length ? `<h2>Continuar viendo</h2><div class="vgrid">${cont.map(([g, i]) => card(g, i)).join('')}</div>` : '')
-    + (miniSeries.length ? `<h2>Series de minidramas</h2><div class="vgrid">${miniSeries.map(card).join('')}</div>` : '')
-    + (miniLong.length ? `<h2>Minidramas completos</h2><div class="yteps">${miniLong.map((x, i) => `<button class="ytep" type="button" data-mlong="${i}">
+    + (miniSeries.length ? `<h2>Series</h2><div class="vgrid">${miniSeries.map(card).join('')}</div>` : '')
+    + (miniLong.length ? `<h2>Completos</h2><div class="yteps">${miniLong.map((x, i) => `<button class="ytep" type="button" data-mlong="${i}">
         <div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
         <span>${esc(x.title)}<br><small>${esc(x.ch)}</small></span></button>`).join('')}</div>` : '')
-    + (miniLoose.length ? `<h2>Otros capítulos cortos</h2><div class="vgrid">${miniLoose.map((x, i) => `<button class="vtile" type="button" data-loose="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"><span>${esc(x.title)}</span></button>`).join('')}</div>` : '')
-    + (!miniSeries.length && !miniLong.length && !miniLoose.length ? '<div class="empty">No encontré minidramas en español esta vez.</div>' : '')
-    + `<div class="acts" style="margin-top:20px"><button class="btn b" type="button" id="miniNext">Ver otros minidramas</button></div>
-       <p class="small">Son videos publicados en YouTube por sus canales; REELFLIX los muestra con el reproductor oficial de YouTube y solo los que tienen audio en español. La lista se renueva cada día.</p>`;
-  $('#miniNext').onclick = () => loadMini(true);
+    + (miniLoose.length ? `<h2>Sueltos</h2><div class="vgrid">${miniLoose.map((x, i) => `<button class="vtile" type="button" data-loose="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"><span>${esc(x.title)}</span></button>`).join('')}</div>` : '')
+    + (!miniSeries.length && !miniLong.length && !miniLoose.length ? '<div class="empty">No hay minidramas ahora. Toca 🔄 Otros.</div>' : '');
+  drawMiniRow();
 }
+$('#miniNext').addEventListener('click', () => loadMini(true));
+/* Fila de minidramas en Inicio (solo con lo ya guardado: no gasta búsquedas de YouTube) */
+function drawMiniRow(){
+  const row = $('#miniRow'); if (!row) return;
+  if (!miniSeries.length) {
+    try { const o = JSON.parse(localStorage.getItem(YTC + 'mini2-' + miniSet)); if (o && o.v) miniSeries = o.v.series || []; } catch {}
+  }
+  const tiles = miniSeries.slice(0, 12).map((g, i) => `<button class="poster mini" type="button" data-miniopen="${i}" aria-label="${esc(g.name)}">
+      ${g.thumb ? `<img src="${esc(g.thumb)}" alt="" loading="lazy">` : ''}<span class="fr">Cap. ${miniProg[g.key] ? miniProg[g.key].n : g.eps[0].n}</span><span class="pt">${esc(g.name)}</span></button>`).join('');
+  $('#miniTiles').innerHTML = tiles + `<button class="poster noimg" type="button" data-v="mini"><span class="pt">${tiles ? 'Ver todos →' : 'Ver minidramas →'}</span></button>`;
+  row.hidden = false;
+}
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-miniopen]'); if (!m) return;
+  const i = m.dataset.miniopen;
+  go('mini');
+  setTimeout(() => { const b = $(`#miniBox [data-ser="${i}"]`); b && b.click(); }, 80);
+});
 $('#miniBox').addEventListener('click', async e => {
   const o = e.target.closest('[data-own]');
   if (o) {
@@ -1129,10 +1127,8 @@ function playerProblem(kind, canForce){
   const box = $('#pNext'), nx = nextOfCtx();
   const brave = !!navigator.brave;
   const msg = kind === 'owner'
-    ? ['Este capítulo no se puede ver aquí', 'Quien lo subió a YouTube no permite verlo fuera de YouTube.']
-    : ['El video no cargó', brave
-        ? 'Estás usando Brave y sus escudos bloquean el reproductor. Toca el león 🦁 de arriba y desactiva los escudos para este sitio, o abre REELFLIX en Chrome o en la app.'
-        : 'Tu navegador o tu conexión están bloqueando el reproductor de YouTube. Prueba abrir REELFLIX en Chrome o en la app, o revisa tu internet.'];
+    ? ['No se puede ver aquí', 'Su dueño no lo permite fuera de YouTube.']
+    : ['El video no cargó', brave ? 'Brave lo bloquea: apaga el escudo 🦁.' : 'Revisa tu internet o ábrela en Chrome.'];
   $('#playerBox').style.visibility = 'hidden';
   box.hidden = false;
   box.innerHTML = `<div><b>${esc(msg[0])}</b><small>${esc(msg[1])}</small><div class="acts">
@@ -1140,9 +1136,7 @@ function playerProblem(kind, canForce){
     <button class="btn b" type="button" data-nx="retry">Reintentar</button>
     ${canForce ? '<button class="btn b" type="button" data-nx="force">Intentar de todos modos</button>' : ''}</div></div>`;
 }
-const BLOCK_MSG = () => navigator.brave
-  ? 'Brave está bloqueando los videos de YouTube. Toca el león 🦁 de arriba y desactiva los escudos para este sitio, o abre REELFLIX en Chrome.'
-  : 'Tu navegador está bloqueando los videos de YouTube. Abre REELFLIX en Chrome o en la app.';
+const BLOCK_MSG = () => navigator.brave ? 'Brave bloquea el video: apaga el escudo 🦁.' : 'Tu navegador bloquea YouTube. Ábrela en Chrome.';
 function loadYT(){
   return ytReady ||= new Promise((res, rej) => {
     if (window.YT && YT.Player) return res();
@@ -1219,7 +1213,7 @@ function startPlayer(it){
         onError: ev => {
           let last = false; try { const pl = yt.getPlaylist(); last = pl && yt.getPlaylistIndex() >= pl.length - 1; } catch {}
           if ([100, 101, 150].includes(ev.data) && e.list && !last) {
-            $('#nowEp').textContent = 'Este capítulo no se puede ver aquí (su dueño lo bloqueó). Pasando al siguiente…';
+            $('#nowEp').textContent = 'Bloqueado por su dueño. Pasando al siguiente…';
             setTimeout(() => { try { yt.nextVideo(); } catch {} }, 2500);
           } else {
             ok = true;
@@ -1227,7 +1221,7 @@ function startPlayer(it){
             if (alt) {   // probar otra copia del mismo capítulo
               it.url = 'https://www.youtube.com/watch?v=' + alt.id;
               it.epTitle = (it.label ? it.label + ' · ' : '') + alt.title; it.time = 0; save();
-              $('#nowEp').textContent = 'Esta copia está bloqueada por su dueño. Probando otra…';
+              $('#nowEp').textContent = 'Copia bloqueada. Probando otra…';
               setTimeout(() => { if (current === it) restart(it, epCtx); }, 1200);
             } else playerProblem('owner');
           }
@@ -1304,7 +1298,7 @@ async function playCtxEp(n){
   $('#nowEp').textContent = `Buscando el capítulo ${n}…`;
   try {
     const it = await prepEpisode(c.d, c.season, n);
-    if (!it) { $('#nowEp').textContent = `No encontré el capítulo ${n} en español en YouTube.`; return; }
+    if (!it) { $('#nowEp').textContent = `No se encontró el capítulo ${n}.`; return; }
     restart(it, {...c, n});
   } catch (err) { $('#nowEp').textContent = ytErrMsg(err); }
 }
@@ -1340,7 +1334,7 @@ function openEps(){
     const items = plItems();
     html = items && items.length
       ? items.map(x => `<button class="pep${x.pos === cur ? ' on' : ''}" type="button" data-pep="${x.pos}"><div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div><span><b>${x.pos + 1}.</b> ${esc(x.title)}</span></button>`).join('')
-      : '<div class="empty">Usa los botones de siguiente y anterior para cambiar de capítulo.</div>';
+      : '<div class="empty">Usa ⏭ para cambiar de capítulo.</div>';
   } else if (epCtx) {
     html = epCtx.eps.map(x => `<button class="pep${x.n === epCtx.n ? ' on' : ''}" type="button" data-pen="${x.n}"><span><b>${esc(x.name)}</b></span></button>`).join('');
   }
@@ -1402,7 +1396,7 @@ function renderLists(){
   $('#mineRow').hidden = !list.length;
   $('#mineTiles').innerHTML = list.map(it => tileFor(it, false)).join('');
   const g = $('#mine');
-  if (!list.length) { g.innerHTML = '<div class="empty">Tu lista está vacía. Toca “+ Mi lista” en cualquier serie, o agrega un enlace con el formulario de arriba.</div>'; return; }
+  if (!list.length) { g.innerHTML = '<div class="empty">Tu lista está vacía. Toca “+ Mi lista” en una serie.</div>'; return; }
   g.innerHTML = list.map(it => `<div class="item">${tileFor(it, true)}
     <div class="info"><b>${esc(it.t)}</b><small>${esc(epText(it) || (it.url ? hostOf(it.url) : 'Sin enlace de capítulos'))}</small>
       <div class="acts">
@@ -1430,14 +1424,14 @@ $('#af').addEventListener('submit', e => {
 
 /* ---------- Respaldo ---------- */
 const toCode = () => 'REELFLIX1:' + btoa(unescape(encodeURIComponent(JSON.stringify({v:3, k:TMDB_KEY || undefined, yk:YT_KEY || undefined, w:Wallet.export(),
-  list:list.map(({id, t, url, tmdb, poster, backdrop, ep, epTitle, time, dur, seen}) => ({id, t, url, tmdb, poster, backdrop, ep, epTitle, time, dur, seen}))}))));
+  list:list.map(({id, t, url, tmdb, poster, backdrop, ep, epTitle, time, dur, seen, sn, n}) => ({id, t, url, tmdb, poster, backdrop, ep, epTitle, time, dur, seen, sn, n}))}))));
 $('#bkCopy').addEventListener('click', async () => {
   const code = toCode();
-  try { await navigator.clipboard.writeText(code); $('#msg').textContent = 'Respaldo copiado. Pégalo en WhatsApp o en tus notas para guardarlo.'; }
+  try { await navigator.clipboard.writeText(code); $('#msg').textContent = 'Respaldo copiado. Guárdalo en WhatsApp.'; }
   catch {
     $('#bkBox').hidden = false; $('#bkText').value = code; $('#bkText').select();
     let ok = false; try { ok = document.execCommand('copy'); } catch {}
-    $('#msg').textContent = ok ? 'Respaldo copiado. Pégalo en WhatsApp o en tus notas para guardarlo.' : 'Mantén presionado el texto de abajo y elige Copiar.';
+    $('#msg').textContent = ok ? 'Respaldo copiado. Guárdalo en WhatsApp.' : 'Mantén presionado el texto y elige Copiar.';
   }
   $('#msg').scrollIntoView({block:'center'});
 });
@@ -1458,11 +1452,11 @@ $('#bkLoad').addEventListener('click', () => {
       list.push({...it, id:String(uid++)}); n++;
     }
     save(); renderLists(); $('#bkBox').hidden = true;
-    $('#msg').textContent = n ? `Listo: se recuperaron ${n} series.` : 'Esas series ya estaban en tu lista.';
+    $('#msg').textContent = n ? `Se recuperaron ${n} series.` : 'Ya estaban en tu lista.';
     if (!Array.isArray(parsed) && parsed.w) Wallet.import(parsed.w);
     if (!Array.isArray(parsed) && parsed.yk && /^AIza/.test(parsed.yk)) { YT_KEY = parsed.yk; try { localStorage.setItem(YKEY, parsed.yk); } catch {} }
     if (newKey) setTimeout(() => saveKey(newKey), 1200);
-  } catch { $('#msg').textContent = 'Ese respaldo no es válido. Copia el texto completo, empezando por REELFLIX1:'; }
+  } catch { $('#msg').textContent = 'Respaldo no válido. Debe empezar por REELFLIX1:'; }
   $('#msg').scrollIntoView({block:'center'});
 });
 
@@ -1511,7 +1505,7 @@ $('#bkLoad').addEventListener('click', () => {
     steps();
   }
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; refresh(); });
-  addEventListener('appinstalled', () => { stat('instalo', 'instalo'); prompt = null; refresh(); toast('¡REELFLIX quedó instalada! Búscala en tu pantalla de inicio.'); });
+  addEventListener('appinstalled', () => { stat('instalo', 'instalo'); prompt = null; refresh(); toast('¡REELFLIX quedó instalada!'); });
   document.addEventListener('click', e => { if (e.target.closest('[data-install], #installTop')) install(); });
   $('#installNo').addEventListener('click', () => { try { localStorage.setItem(NOKEY, Date.now()); } catch {} refresh(); });
   $('#ihClose').addEventListener('click', () => { $('#installHelp').hidden = true; });
@@ -1532,11 +1526,14 @@ $('#bkLoad').addEventListener('click', () => {
     const url = location.origin + location.pathname + '?instalar';
     const text = 'Mira miniseries, novelas y minidramas gratis en español con REELFLIX. Instálala aquí:';
     try { if (navigator.share) { await navigator.share({title:'REELFLIX', text, url}); stat('compartio'); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text + ' ' + url); stat('compartio'); toast('Enlace copiado. Pégalo en WhatsApp o donde quieras.'); }
+    try { await navigator.clipboard.writeText(text + ' ' + url); stat('compartio'); toast('Enlace copiado.'); }
     catch { prompt0(url); }
   });
   function prompt0(url){ window.prompt('Copia este enlace:', url); }
 }
+
+// Con servidor, nadie necesita claves: se ocultan esos botones
+if (SERVER) { $('#keyChange').hidden = true; $('#ytKeyChange').hidden = true; }
 
 /* ---------- Monedas en Mi lista ---------- */
 const drawWallet = () => { const b = $('#walletBox'); if (!b) return; b.hidden = !OWN.length; if (OWN.length) b.innerHTML = Wallet.cardHTML(); };  // sin series propias, las monedas no se muestran
@@ -1545,6 +1542,7 @@ drawWallet();
 
 /* ---------- Arranque ---------- */
 buildRows();
+drawMiniRow();
 const heroP = loadHero();
 show(location.hash.slice(1) || 'inicio');
 const hideSplash = () => { const s = $('#splash'); if (!s) return; s.classList.add('out'); setTimeout(() => s.remove(), 450); };
