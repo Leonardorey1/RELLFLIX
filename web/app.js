@@ -35,17 +35,17 @@ const PLATFORMS = [
 /* Categorías del catálogo: filas en Inicio y tarjetas de género */
 const CATS = [
   {t:'Gratis en Colombia', c:'#1f6bff', free:true, p:{watch_region:REGION, with_watch_monetization_types:'free|ads'}},
-  {t:'Películas gratis en Colombia', c:'#1f6bff', free:true, movie:true, p:{watch_region:REGION, with_watch_monetization_types:'free|ads'}},
+  {t:'Películas completas', c:'#1f6bff', movie:true, yt:'película completa en español latino'},
   {t:'Miniseries gratis', c:'#2b59c3', free:true, p:{with_type:2, watch_region:REGION, with_watch_monetization_types:'free|ads'}},
   {t:'Miniseries populares', c:'#3f8cff', p:{with_type:2}},
   {t:'Novelas colombianas', c:'#3569e0', p:{with_origin_country:'CO'}},
   {t:'Novelas mexicanas', c:'#1d4fa8', p:{with_origin_country:'MX'}},
   {t:'Series españolas', c:'#0f3a8a', p:{with_origin_country:'ES'}},
   {t:'Series argentinas', c:'#163f99', p:{with_origin_country:'AR'}},
-  {t:'Películas colombianas', c:'#3569e0', movie:true, p:{with_origin_country:'CO'}},
-  {t:'Películas mexicanas', c:'#1d4fa8', movie:true, p:{with_origin_country:'MX'}},
-  {t:'Comedias en película', c:'#2f7fd8', movie:true, p:{with_genres:35}},
-  {t:'Películas de suspenso', c:'#2a66d9', movie:true, p:{with_genres:'53|80|9648'}},
+  {t:'Películas colombianas', c:'#3569e0', movie:true, yt:'película colombiana completa'},
+  {t:'Películas mexicanas', c:'#1d4fa8', movie:true, yt:'película mexicana completa'},
+  {t:'Comedias en película', c:'#2f7fd8', movie:true, yt:'película de comedia completa en español latino'},
+  {t:'Películas de suspenso', c:'#2a66d9', movie:true, yt:'película de suspenso completa en español latino'},
   {t:'Crimen y narcoseries', c:'#2a66d9', p:{with_genres:'80|9648'}},
   {t:'Comedia', c:'#2f7fd8', p:{with_genres:35}},
   {t:'Documentales', c:'#1b4fb8', p:{with_genres:99}},
@@ -120,8 +120,8 @@ const discoverMovies = (p, page = 1) => tmdb('/discover/movie', {sort_by:'popula
 /* Películas: se adaptan a los mismos campos que las series para reutilizar pósters y filas */
 const normMovie = m => ({...m, name:m.title, original_name:m.original_title, first_air_date:m.release_date, isMovie:true});
 const cleanMovies = arr => (arr || []).filter(m => m && m.title && m.overview && m.original_language === 'es' && !m.adult).map(normMovie);
-const catItems = (c, r) => c.movie ? cleanMovies(r.results) : clean(r.results);
-const catFetch = (c, page) => c.movie ? discoverMovies(c.p, page) : discover(c.p, page);
+const catItems = (c, r) => c.yt ? r.results : c.movie ? cleanMovies(r.results) : clean(r.results);
+const catFetch = (c, page) => c.yt ? ytMovies(c.yt).then(results => ({page:1, total_pages:1, results})) : c.movie ? discoverMovies(c.p, page) : discover(c.p, page);
 
 /* ---------- Mi lista (datos) ---------- */
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
@@ -275,15 +275,30 @@ async function doSearch(q){
   try {
     const [r, rm] = await Promise.all([tmdb('/search/tv', {query:q, include_adult:'false'}), tmdb('/search/movie', {query:q, include_adult:'false'}).catch(() => ({results:[]}))]);
     if (seq !== searchSeq) return;
-    const items = clean(r.results), movies = cleanMovies(rm.results);
-    $('#sRes').innerHTML = (items.length ? `${movies.length ? '<h2>Series</h2>' : ''}<div class="pgrid">${items.map(s => posterHTML(s)).join('')}</div>` : '')
-      + (movies.length ? `${items.length ? '<h2>Películas</h2>' : ''}<div class="pgrid">${movies.map(s => posterHTML(s)).join('')}</div>` : '')
-      || `<div class="empty">No hay series ni películas con “${esc(q)}”.</div>`;
+    const items = clean(r.results);
+    // Películas: solo las que ya se comprobó que se ven completas aquí
+    const words = norm(q).split(' ').filter(w => w && !STOP.has(w));
+    const inPool = movPool.filter(m => movieOk(m.id) && words.every(w => norm(m.title + ' ' + m.original_title).includes(w))).map(normMovie);
+    const movies = inPool.concat((rm.results || []).map(normMovie).filter(m => movieOk(m.id) && !inPool.some(x => x.id === m.id)));
+    $('#sRes').innerHTML = (items.length ? '<h2>Series</h2>' + `<div class="pgrid">${items.map(s => posterHTML(s)).join('')}</div>` : '')
+      + '<h2>Películas</h2>' + (movies.length ? `<div class="pgrid">${movies.map(s => posterHTML(s)).join('')}</div>` : '')
+      + `<div id="movFind"><button class="btn b sm" type="button" id="movFindBtn">🎬 Buscar “${esc(q)}” completa</button></div>`;
+    $('#movFindBtn').onclick = () => findMoviesFor(q);
   } catch (e) {
     if (seq !== searchSeq) return;
     apiFail(e);
     $('#sRes').innerHTML = '<div class="empty">Catálogo no disponible. Intenta de nuevo.</div>';
   }
+}
+async function findMoviesFor(q){
+  const box = $('#movFind'); if (!box) return;
+  if (!HAS_YT()) { box.innerHTML = ytKeyCard(false); bindYtKey(box, () => findMoviesFor(q)); return; }
+  box.innerHTML = '<div class="empty">Buscando películas que se puedan ver aquí…</div>';
+  try {
+    const ms = (await ytMovies(q + ' película completa')).filter(m => !document.querySelector(`#sRes [data-peli="${m.id}"]`));
+    if (!$('#movFind')) return;
+    box.innerHTML = ms.length ? `<div class="pgrid">${ms.map(s => posterHTML(s)).join('')}</div>` : '<div class="empty">No hay una copia completa que se pueda ver aquí.</div>';
+  } catch (e) { box.innerHTML = `<div class="empty">${ytErrMsg(e)}</div>`; }
 }
 const liveSearch = debounce(q => { if (view === 'buscar') doSearch(q); }, 400);
 $('#q').addEventListener('input', e => { if (!view.startsWith('genero-')) liveSearch(e.target.value); else if (e.target.value.trim().length > 1) go('buscar'); });
@@ -479,7 +494,7 @@ async function loadMovie(id){
   if (seq !== serieSeq) return;
   $('#dHead').classList.remove('loading');
   d = normMovie(d);
-  if (d.original_language !== 'es') {
+  if (d.original_language !== 'es' && !movieOk(d.id)) {
     $('#dTitle').textContent = d.name; $('#dOverview').textContent = 'Esta película no es hablada en español.';
     for (const w of ['#dCastWrap', '#dSimWrap']) $(w).hidden = true;
     $('#dCta').innerHTML = `<button class="btn w" data-v="inicio">Volver al inicio</button>`;
@@ -492,7 +507,7 @@ async function loadMovie(id){
   document.title = d.name + ' — REELFLIX';
   const wp = (d['watch/providers'] && d['watch/providers'].results && d['watch/providers'].results[REGION]) || {};
   const free = uniq([...(wp.free || []), ...(wp.ads || [])]);
-  $('#dBadge').innerHTML = `<i>R</i> PELÍCULA${free.length ? ' · <span style="color:var(--free)">GRATIS EN COLOMBIA</span>' : ''}`;
+  $('#dBadge').innerHTML = `<i>R</i> PELÍCULA${movieOk(d.id) ? ' · <span style="color:var(--free)">COMPLETA AQUÍ</span>' : ''}`;
   $('#dMeta').innerHTML = [
     d.vote_average ? `<span class="rt">★ ${d.vote_average.toFixed(1)}</span>` : '',
     year(d.release_date) ? `<span>${esc(year(d.release_date))}</span>` : '',
@@ -504,12 +519,12 @@ async function loadMovie(id){
   ov.classList.toggle('clamp', (d.overview || '').length > 170);
   if (ov.classList.contains('clamp')) ov.insertAdjacentHTML('afterend', '<button class="ovmore" type="button" id="ovMore">Más</button>');
   renderMovieCta(d);
-  $('#dProvWrap').hidden = !free.length;
-  $('#dProv').innerHTML = free.length ? provHTML(free, d.name, wp.link, true) : '';
+  $('#dProvWrap').hidden = true;   // solo se ofrece lo que se ve dentro de REELFLIX
+  void free;
   const cast = ((d.credits && d.credits.cast) || []).slice(0, 15);
   $('#dCastWrap').hidden = !cast.length;
   $('#dCast').innerHTML = cast.map(c => `<div>${c.profile_path ? `<img src="${esc(img('w185', c.profile_path))}" alt="" loading="lazy">` : '<i></i>'}${esc(c.name)}<small>${esc(c.character || '')}</small></div>`).join('');
-  const sim = cleanMovies(d.recommendations && d.recommendations.results).slice(0, 20);
+  const sim = (d.recommendations && d.recommendations.results || []).map(normMovie).filter(m => movieOk(m.id)).slice(0, 20);
   $('#dSimWrap').hidden = !sim.length;
   $('#dSim').innerHTML = sim.map(s => posterHTML(s)).join('');
 }
@@ -531,7 +546,7 @@ const isoMin = s => { const m = String(s || '').match(/PT(?:(\d+)H)?(?:(\d+)M)?(
 async function findMovie(d){
   const ck = 'mov-' + d.id;
   const c = ytCacheGet(ck); if (c) return c.none ? null : c;
-  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoDuration:'long', q:d.name + ' película completa en español', maxResults:10, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
+  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoSyndicated:'true', videoDuration:'long', q:d.name + ' película completa en español', maxResults:10, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
   const words = norm(d.name).split(' ').filter(w => w && !STOP.has(w));
   const y = year(d.release_date);
   const cands = (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || ''})).filter(v => v.id).map(v => {
@@ -545,10 +560,9 @@ async function findMovie(d){
   }).filter(v => v.score >= 10).sort((a, b) => b.score - a.score).slice(0, 6);
   let res = null;
   if (cands.length) {
-    const v = await ytApi('videos', {part:'snippet,contentDetails', id:cands.map(x => x.id).join(',')});
-    const info = Object.fromEntries((v.items || []).map(x => [x.id, {lang:(x.snippet && x.snippet.defaultAudioLanguage) || '', min:isoMin(x.contentDetails && x.contentDetails.duration)}]));
+    const info = await playableInfo(cands.map(x => x.id));
     const need = d.runtime ? d.runtime * .6 : 40;   // que sea la película entera, no un pedazo
-    const good = cands.filter(x => info[x.id] && (!info[x.id].lang || /^es/i.test(info[x.id].lang)) && info[x.id].min >= need);
+    const good = cands.filter(x => info[x.id] && info[x.id].min >= need);
     if (good.length) res = {id:good[0].id, title:good[0].title, alts:good.slice(1).map(x => ({id:x.id, title:x.title}))};
   }
   ytCacheSet(ck, res || {none:true});
@@ -561,7 +575,7 @@ async function playMovie(d, btn){
   busyEp = true; const old = btn.innerHTML; btn.textContent = 'Buscando…';
   try {
     const m = await findMovie(d);
-    if (!m) { toast(hasFree(d) ? 'No está completa en YouTube. Mírala gratis en las plataformas de abajo.' : 'No se encontró la película completa.'); if (hasFree(d)) $('#dProvWrap').scrollIntoView({behavior:'smooth', block:'center'}); return; }
+    if (!m) { toast('Esta película no se puede ver completa aquí.'); return; }
     let it = byMovie(d.id); if (!it) { toggleMovie(d); it = byMovie(d.id); }
     it.url = 'https://www.youtube.com/watch?v=' + m.id; it.epTitle = m.title; it.label = ''; it.time = 0; it.dur = 0;
     it.alts = (m.alts || []).slice();
@@ -570,7 +584,95 @@ async function playMovie(d, btn){
   } catch (err) { toast(ytErrMsg(err)); }
   finally { busyEp = false; btn.innerHTML = old; }
 }
-const hasFree = d => { const wp = (d['watch/providers'] && d['watch/providers'].results && d['watch/providers'].results[REGION]) || {}; return (wp.free || []).length + (wp.ads || []).length > 0; };
+
+/* ---------- Películas que SÍ se ven dentro de REELFLIX ----------
+   Se buscan en YouTube películas completas y solo quedan las que: se dejan poner dentro de otra app,
+   son públicas, se ven en Colombia, no piden edad, duran 60 min o más, están en español y
+   corresponden a una película real del catálogo (para tener póster y ficha). */
+const BADV_K = 'reelflix-badv', POOL_K = 'reelflix-movpool';
+const badVids = new Set((() => { try { return JSON.parse(localStorage.getItem(BADV_K)) || []; } catch { return []; } })());
+function markBadVideo(id){ badVids.add(id); try { localStorage.setItem(BADV_K, JSON.stringify([...badVids].slice(-300))); } catch {} }
+let movPool = (() => { try { return JSON.parse(localStorage.getItem(POOL_K)) || []; } catch { return []; } })();
+const movieOk = id => { const c = ytCacheGet('mov-' + id); return !!(c && !c.none && c.id && !badVids.has(c.id)); };
+function poolAdd(ms){
+  const keep = ({id, title, original_title, original_language, overview, poster_path, backdrop_path, release_date, vote_average}) => ({id, title, original_title, original_language, overview, poster_path, backdrop_path, release_date, vote_average});
+  const ids = new Set(ms.map(m => m.id));
+  movPool = ms.map(keep).concat(movPool.filter(m => !ids.has(m.id))).slice(0, 400);
+  try { localStorage.setItem(POOL_K, JSON.stringify(movPool)); } catch {}
+}
+function dropMovie(tmdbId){
+  ytCacheSet('mov-' + tmdbId, {none:true});
+  movPool = movPool.filter(m => m.id !== tmdbId);
+  try { localStorage.setItem(POOL_K, JSON.stringify(movPool)); } catch {}
+  for (const el of document.querySelectorAll(`[data-peli="${+tmdbId}"]`)) el.remove();
+}
+async function playableInfo(ids){
+  ids = ids.filter(id => id && !badVids.has(id));
+  const out = {};
+  for (let i = 0; i < ids.length; i += 50) {
+    const v = await ytApi('videos', {part:'snippet,contentDetails,status', id:ids.slice(i, i + 50).join(',')});
+    for (const x of v.items || []) {
+      const st = x.status || {}, cd = x.contentDetails || {}, sn = x.snippet || {}, rr = cd.regionRestriction || {};
+      const lang = sn.defaultAudioLanguage || '';
+      if (st.embeddable === false || (st.privacyStatus && st.privacyStatus !== 'public')) continue;
+      if ((rr.blocked || []).includes(REGION) || (rr.allowed && !rr.allowed.includes(REGION))) continue;
+      if (cd.contentRating && cd.contentRating.ytRating === 'ytAgeRestricted') continue;
+      if (sn.liveBroadcastContent && sn.liveBroadcastContent !== 'none') continue;
+      if (lang && !/^es/i.test(lang)) continue;
+      out[x.id] = {min:isoMin(cd.duration), title:sn.title || ''};
+    }
+  }
+  return out;
+}
+const MOV_JUNK = /trailer|resumen|reaccion|avance|promo|escenas?\b|momentos|shorts|clip|parte \d|capitulo|episodio|explicad|recap|analisis|top \d|mejores peliculas|\d+ peliculas|novela|serie\b/;
+const MOV_WORDS = /\b(peliculas?|completas?|full|movie|en espanol|espanol|latino|castellano|hd|4k|1080p|720p|estreno|gratis|nueva|oficial|cine|colombian[oa]s?|mexican[oa]s?|accion|comedia|drama|terror|suspenso|romantica|cristiana|basada en hechos reales|hechos reales)\b/g;
+function movieQueryOf(title){
+  const segs = String(title).replace(/\(.*?\)|\[.*?\]|【.*?】/g, ' ').split(/\s[|\-–—•:]\s|[|•]/);
+  const cleaned = segs.map(x => norm(x).replace(MOV_WORDS, ' ').replace(/\b(19|20)\d\d\b/g, ' ').replace(/\s+/g, ' ').trim()).filter(x => x.length >= 2);
+  return cleaned.sort((a, b) => b.length - a.length)[0] || '';
+}
+async function matchMovie(v){
+  const q = movieQueryOf(v.title); if (!q || q.split(' ').length > 7) return null;
+  const ym = norm(v.title).match(/\b(19[3-9]\d|20[0-4]\d)\b/), y = ym ? +ym[1] : 0;
+  let r; try { r = await tmdb('/search/movie', {query:q, include_adult:'false'}); } catch { return null; }
+  const t = norm(v.title);
+  for (const m of (r.results || []).slice(0, 5)) {
+    if (!m.poster_path || !m.overview || m.adult) continue;
+    const names = [norm(m.title), norm(m.original_title)];
+    const fits = names.some(n => { const w = n.split(' ').filter(x => x && !STOP.has(x)); return w.length && w.join('').length >= 3 && w.every(x => t.split(' ').includes(x)); });
+    if (!fits) continue;
+    if (y && m.release_date && Math.abs(+year(m.release_date) - y) > 1) continue;
+    if (m.runtime && v.min < m.runtime * .6) continue;
+    return m;
+  }
+  return null;
+}
+async function ytMovies(q){
+  const ck = 'yrow-' + norm(q).replace(/ /g, '_') + '-' + new Date().toLocaleDateString('sv');
+  const cached = ytCacheGet(ck);
+  if (cached) return cached.filter(m => movieOk(m.id));
+  const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoSyndicated:'true', videoDuration:'long', q, maxResults:50, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
+  const cands = (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || ''}))
+    .filter(v => v.id && !MOV_JUNK.test(norm(v.title)) && !BAD_LANG.test(norm(v.title)));
+  const info = cands.length ? await playableInfo(cands.map(v => v.id)) : {};
+  const ok = cands.filter(v => info[v.id] && info[v.id].min >= 60).map(v => ({...v, min:info[v.id].min}));
+  const found = new Map();
+  for (let i = 0; i < ok.length; i += 8) {
+    const ms = await Promise.all(ok.slice(i, i + 8).map(v => matchMovie(v).then(m => m && {v, m})));
+    for (const x of ms) if (x) {
+      const f = found.get(x.m.id);
+      if (f) f.alts.push({id:x.v.id, title:x.v.title}); else found.set(x.m.id, {m:x.m, id:x.v.id, title:x.v.title, alts:[]});
+    }
+  }
+  const res = [];
+  for (const f of found.values()) {
+    if (!movieOk(f.m.id)) ytCacheSet('mov-' + f.m.id, {id:f.id, title:f.title, alts:f.alts});
+    res.push(normMovie(f.m));
+  }
+  poolAdd(res);
+  ytCacheSet(ck, res);
+  return res;
+}
 
 $('#v-serie').addEventListener('click', e => {
   if (e.target.id === 'ovMore' || e.target.id === 'dOverview') { $('#dOverview').classList.remove('clamp'); $('#ovMore')?.remove(); }
@@ -927,9 +1029,11 @@ function playTemp(t, url){
 
 /* ---------- Minidramas (formato vertical, agrupados por serie) ---------- */
 const MINI_SETS = [
-  {s:'minidrama en español capitulo', l:'minidrama completo en español'},
-  {s:'drama corto doblado al español capitulo', l:'drama corto completo doblado al español'},
-  {s:'reelshort en español capitulo', l:'dramabox en español completo'},
+  {s:'minidrama en español capitulo'},
+  {s:'drama corto doblado al español capitulo'},
+  {s:'reelshort en español capitulo'},
+  {s:'dramabox en español capitulo'},
+  {s:'mini serie vertical en español capitulo'},
 ];
 const SPANISH_HINT = /espanol|doblad|latino|castellano/;
 const MPKEY = 'reelflix-minip';
@@ -965,18 +1069,25 @@ async function miniSearch(q, duration, max = 25){
   return (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || '', ch:(i.snippet && i.snippet.channelTitle) || '', chId:(i.snippet && i.snippet.channelId) || '',
     thumb:(i.snippet && i.snippet.thumbnails && (i.snippet.thumbnails.high || i.snippet.thumbnails.medium || {}).url) || ''})).filter(x => x.id);
 }
+/* Idioma del audio y si el video es vertical (alto mayor que ancho) */
+const vinfo = {};
 async function audioMap(ids){
   const audio = {};
   for (let i = 0; i < ids.length; i += 50) {
-    const v = await ytApi('videos', {part:'snippet', id:ids.slice(i, i + 50).join(',')});
-    for (const x of v.items || []) audio[x.id] = (x.snippet && x.snippet.defaultAudioLanguage) || '';
+    const v = await ytApi('videos', {part:'snippet,player,status', maxHeight:640, id:ids.slice(i, i + 50).join(',')});
+    for (const x of v.items || []) {
+      const pl = x.player || {}, w = +pl.embedWidth || 0, h = +pl.embedHeight || 0;
+      vinfo[x.id] = {vert:w && h ? h > w : null, ok:!(x.status && x.status.embeddable === false)};
+      audio[x.id] = (x.snippet && x.snippet.defaultAudioLanguage) || '';
+    }
   }
   return audio;
 }
+const isVertical = id => !vinfo[id] || (vinfo[id].ok && vinfo[id].vert !== false);
 async function keepSpanish(arr){
   arr = arr.filter((x, i) => arr.findIndex(y => y.id === x.id) === i && !BAD_LANG.test(norm(x.title)));
   const audio = await audioMap(arr.map(x => x.id));
-  return arr.filter(x => audio[x.id] ? /^es/i.test(audio[x.id]) : SPANISH_HINT.test(norm(x.title)));
+  return arr.filter(x => isVertical(x.id) && (audio[x.id] ? /^es/i.test(audio[x.id]) : SPANISH_HINT.test(norm(x.title))));
 }
 function groupSeries(arr){
   const groups = new Map(), loose = [];
@@ -1024,7 +1135,7 @@ async function loadSeriesEps(g){
     eps.push({...x, n:p.n});
   }
   const audio = await audioMap(eps.map(e => e.id));
-  const ok = eps.filter(e => !audio[e.id] || /^es/i.test(audio[e.id])).sort((a, b) => a.n - b.n);
+  const ok = eps.filter(e => isVertical(e.id) && (!audio[e.id] || /^es/i.test(audio[e.id]))).sort((a, b) => a.n - b.n);
   ytCacheSet(ck, ok);
   return ok;
 }
@@ -1050,15 +1161,14 @@ function ownHTML(){
 }
 /* Datos de minidramas: una búsqueda por día (el servidor la comparte entre todos) */
 const miniInflight = {};
-function miniCached(set, any){ try { const o = JSON.parse(localStorage.getItem(YTC + 'mini2-' + set)); if (o && o.v && (any || Date.now() - o.at < 864e5)) return o.v; } catch {} return null; }
+function miniCached(set, any){ try { const o = JSON.parse(localStorage.getItem(YTC + 'mini3-' + set)); if (o && o.v && (any || Date.now() - o.at < 864e5)) return o.v; } catch {} return null; }
 function fetchMiniData(set){
   return miniInflight[set] ||= (async () => {
     try {
       const s = MINI_SETS[set];
-      const [sh, lg] = await Promise.all([miniSearch(s.s, 'short', 50), miniSearch(s.l, 'long')]);
-      const g = groupSeries(await keepSpanish(sh));
-      const data = {series:g.series, loose:g.loose, l:await keepSpanish(lg)};
-      ytCacheSet('mini2-' + set, data);
+      const g = groupSeries(await keepSpanish(await miniSearch(s.s, 'short', 50)));
+      const data = {series:g.series, loose:g.loose, l:[]};
+      ytCacheSet('mini3-' + set, data);
       return data;
     } finally { delete miniInflight[set]; }
   })();
@@ -1093,11 +1203,11 @@ function renderMini(){
   const cont = miniSeries.map((g, i) => [g, i]).filter(([g]) => miniProg[g.key]).sort((a, b) => miniProg[b[0].key].at - miniProg[a[0].key].at);
   box.innerHTML = ownHTML() +
     (cont.length ? `<h2>Continuar viendo</h2><div class="vgrid">${cont.map(([g, i]) => card(g, i)).join('')}</div>` : '')
-    + (miniSeries.length ? `<h2>Series</h2><div class="vgrid">${miniSeries.map(card).join('')}</div>` : '')
+    + (miniSeries.length ? `<h2>De YouTube · verticales</h2><div class="vgrid">${miniSeries.map(card).join('')}</div>` : '')
     + (miniLong.length ? `<h2>Completos</h2><div class="yteps">${miniLong.map((x, i) => `<button class="ytep" type="button" data-mlong="${i}">
         <div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
         <span>${esc(x.title)}<br><small>${esc(x.ch)}</small></span></button>`).join('')}</div>` : '')
-    + (miniLoose.length ? `<h2>Sueltos</h2><div class="vgrid">${miniLoose.map((x, i) => `<button class="vtile" type="button" data-loose="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"><span>${esc(x.title)}</span></button>`).join('')}</div>` : '')
+    + (miniLoose.length ? `<h2>Más videos verticales</h2><div class="vgrid">${miniLoose.map((x, i) => `<button class="vtile" type="button" data-loose="${i}" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"><span>${esc(x.title)}</span></button>`).join('')}</div>` : '')
     + (!miniSeries.length && !miniLong.length && !miniLoose.length ? '<div class="empty">No hay minidramas ahora. Toca 🔄 Otros.</div>' : '');
   drawMiniRow();
 }
@@ -1383,13 +1493,14 @@ function startPlayer(it){
             setTimeout(() => { try { yt.nextVideo(); } catch {} }, 2500);
           } else {
             ok = true;
+            if (it.movie && e.id) markBadVideo(e.id);
             const alt = it.alts && it.alts.shift();
             if (alt) {   // probar otra copia del mismo capítulo
               it.url = 'https://www.youtube.com/watch?v=' + alt.id;
               it.epTitle = (it.label ? it.label + ' · ' : '') + alt.title; it.time = 0; save();
               $('#nowEp').textContent = 'Copia bloqueada. Probando otra…';
               setTimeout(() => { if (current === it) restart(it, epCtx); }, 1200);
-            } else playerProblem('owner');
+            } else { if (it.movie) dropMovie(it.movie); playerProblem('owner'); }
           }
         }}};
     if (e.list) { vars.listType = 'playlist'; vars.list = e.list; vars.index = it.ep || 0; if (e.id && it.ep == null) opts.videoId = e.id; }
@@ -1718,7 +1829,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 27;
+const APP_V = 28;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;
