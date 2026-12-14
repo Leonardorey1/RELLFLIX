@@ -52,7 +52,7 @@ async function test(name, url, check){
   try {
     const q = new URLSearchParams({part:'snippet', type:'video', videoEmbeddable:'true', videoDuration:'short', q:'minidrama en español capitulo', maxResults:'25', regionCode:'CO', relevanceLanguage:'es', safeSearch:'moderate'});
     const r = await fetch(S + '/yt/search?' + q, {cache:'no-store'}); const j = await r.json();
-    if (!r.ok || !j.items) set(sr, false, 'Error en la búsqueda: ' + JSON.stringify((j.error && (j.error.errors || j.error.message)) || j).slice(0, 200) + ` (${r.status})`);
+    if (!r.ok || !j.items) { const why = j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason; set(sr, false, (why && /quota|dailyLimit|rateLimit/i.test(why) ? 'YouTube agotó las búsquedas de hoy (' + why + ')' : 'Error en la búsqueda: ' + JSON.stringify((j.error && (j.error.errors || j.error.message)) || j).slice(0, 200)) + ` (${r.status})`); }
     else {
       const ids = j.items.map(i => i.id && i.id.videoId).filter(Boolean);
       const v = ids.length ? await (await fetch(S + '/yt/videos?part=snippet&id=' + ids.join(','), {cache:'no-store'})).json() : {items:[]};
@@ -61,6 +61,21 @@ async function test(name, url, check){
       set(sr, ids.length > 0, `Encontró ${ids.length} videos · ${es} con audio en español · ${sinDato} sin dato de idioma`);
     }
   } catch (e) { set(sr, false, 'No hubo respuesta: ' + (e && e.message || e)); }
+
+  // Búsqueda real, como la de las filas de películas
+  const mr = row('Búsqueda de películas en YouTube');
+  try {
+    const q = new URLSearchParams({part:'snippet', type:'video', videoEmbeddable:'true', videoSyndicated:'true', videoDuration:'long', q:'película completa en español latino', maxResults:'50', regionCode:'CO', relevanceLanguage:'es', safeSearch:'moderate'});
+    const r = await fetch(S + '/yt/search?' + q, {cache:'no-store'}); const j = await r.json();
+    const why = j && j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason;
+    if (!r.ok || !j.items) set(mr, false, (why && /quota|dailyLimit|rateLimit/i.test(why) ? 'YouTube agotó las búsquedas de hoy (' + why + '). Se recupera a medianoche, hora del Pacífico.' : 'Error en la búsqueda: ' + (why || JSON.stringify(j.error || j).slice(0, 200))) + ` (${r.status})`);
+    else {
+      const ids = j.items.map(i => i.id && i.id.videoId).filter(Boolean).slice(0, 50);
+      const v = ids.length ? await (await fetch(S + '/yt/videos?part=snippet,contentDetails,status&id=' + ids.join(','), {cache:'no-store'})).json() : {items:[]};
+      const ok = (v.items || []).filter(x => x.status && x.status.embeddable !== false && !((x.contentDetails.regionRestriction || {}).blocked || []).includes('CO')).length;
+      set(mr, ids.length > 0, `Encontró ${ids.length} videos · ${ok} se pueden poner en la app y ver en Colombia`);
+    }
+  } catch (e) { set(mr, false, 'No hubo respuesta: ' + (e && e.message || e)); }
 
   // Reproductor de YouTube dentro de la página
   const pr = row('Reproductor de YouTube');

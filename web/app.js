@@ -35,10 +35,10 @@ const PLATFORMS = [
 /* Categorías del catálogo: filas en Inicio y tarjetas de género */
 const CATS = [
   {t:'Gratis en Colombia', c:'#1f6bff', free:true, p:{watch_region:REGION, with_watch_monetization_types:'free|ads'}},
-  {t:'Películas completas', c:'#1f6bff', movie:true, yt:'película completa en español latino'},
   {t:'Miniseries gratis', c:'#2b59c3', free:true, p:{with_type:2, watch_region:REGION, with_watch_monetization_types:'free|ads'}},
   {t:'Miniseries populares', c:'#3f8cff', p:{with_type:2}},
   {t:'Novelas colombianas', c:'#3569e0', p:{with_origin_country:'CO'}},
+  {t:'Películas completas', c:'#1f6bff', movie:true, yt:'película completa en español latino'},
   {t:'Novelas mexicanas', c:'#1d4fa8', p:{with_origin_country:'MX'}},
   {t:'Series españolas', c:'#0f3a8a', p:{with_origin_country:'ES'}},
   {t:'Series argentinas', c:'#163f99', p:{with_origin_country:'AR'}},
@@ -254,7 +254,7 @@ function buildRows(){
       if (!items.length) { box.remove(); return; }
       box.querySelector('.row').innerHTML = items.map(s => posterHTML(s, c.free)).join('')
         + `<button class="poster noimg" data-g="${i}"><span class="pt">Ver todo →</span></button>`;
-    } catch (e) { box.remove(); apiFail(e); }
+    } catch (e) { box.remove(); if (!c.yt) apiFail(e); }
   };
   // Las 3 primeras filas de una vez; las demás cuando el usuario se acerca (menos datos al abrir)
   const io = 'IntersectionObserver' in window
@@ -323,7 +323,7 @@ async function loadGenre(i, more){
       $('#moreBtn').onclick = () => { genrePage++; loadGenre(i, true); };
     }
     if (!grid.children.length) $('#sRes').innerHTML = '<div class="empty">Nada por ahora.</div>';
-  } catch (e) { apiFail(e); $('#sRes').innerHTML = '<div class="empty">Catálogo no disponible.</div>'; }
+  } catch (e) { if (c.yt) { $('#sRes').innerHTML = `<div class="empty">${ytErrMsg(e)}</div>`; return; } apiFail(e); $('#sRes').innerHTML = '<div class="empty">Catálogo no disponible.</div>'; }
 }
 
 /* ---------- Ficha de serie ---------- */
@@ -647,13 +647,28 @@ async function matchMovie(v){
   }
   return null;
 }
+function lastRow(base){ try { const o = JSON.parse(localStorage.getItem(YTC + base + '-last')); return (o && o.v) || null; } catch { return null; } }
 async function ytMovies(q){
-  const ck = 'yrow-' + norm(q).replace(/ /g, '_') + '-' + new Date().toLocaleDateString('sv');
+  const base = 'yrow-' + norm(q).replace(/ /g, '_');
+  const ck = base + '-' + new Date().toLocaleDateString('sv');
   const cached = ytCacheGet(ck);
   if (cached) return cached.filter(m => movieOk(m.id));
+  try { return await ytMoviesFresh(q, base, ck); }
+  catch (e) {
+    // YouTube no respondió (o se agotaron las búsquedas de hoy): se usa lo último que sí funcionó
+    const old = (lastRow(base) || []).filter(m => movieOk(m.id));
+    if (old.length) return old;
+    const words = norm(q).split(' ').filter(w => w && !STOP.has(w) && !/^(pelicula|completa|espanol|latino|en|de)$/.test(w));
+    const pool = movPool.filter(m => movieOk(m.id)).map(normMovie);
+    if (pool.length && !words.length) return pool;
+    if (pool.length && !/colombiana|mexicana|comedia|suspenso/.test(norm(q))) return pool;
+    throw e;
+  }
+}
+async function ytMoviesFresh(q, base, ck){
   const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', videoSyndicated:'true', videoDuration:'long', q, maxResults:50, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
   const cands = (r.items || []).map(i => ({id:i.id && i.id.videoId, title:(i.snippet && i.snippet.title) || ''}))
-    .filter(v => v.id && !MOV_JUNK.test(norm(v.title)) && !BAD_LANG.test(norm(v.title)));
+    .filter(v => v.id && !MOV_JUNK.test(norm(v.title)) && !BAD_LANG.test(norm(v.title))).slice(0, 25);
   const info = cands.length ? await playableInfo(cands.map(v => v.id)) : {};
   const ok = cands.filter(v => info[v.id] && info[v.id].min >= 60).map(v => ({...v, min:info[v.id].min}));
   const found = new Map();
@@ -671,6 +686,7 @@ async function ytMovies(q){
   }
   poolAdd(res);
   ytCacheSet(ck, res);
+  if (res.length) ytCacheSet(base + '-last', res);
   return res;
 }
 
@@ -1161,14 +1177,20 @@ function ownHTML(){
 }
 /* Datos de minidramas: una búsqueda por día (el servidor la comparte entre todos) */
 const miniInflight = {};
-function miniCached(set, any){ try { const o = JSON.parse(localStorage.getItem(YTC + 'mini3-' + set)); if (o && o.v && (any || Date.now() - o.at < 864e5)) return o.v; } catch {} return null; }
+const vertOnly = d => d && {...d, series:(d.series || []).map(g => ({...g, eps:g.eps.filter(e => isVertical(e.id))})).filter(g => g.eps.length), loose:(d.loose || []).filter(x => isVertical(x.id)), l:[]};
+function miniCached(set, any){ try { const o = JSON.parse(localStorage.getItem(YTC + 'mini2-' + set)); if (o && o.v && (any || Date.now() - o.at < 864e5)) return vertOnly(o.v); } catch {} return null; }
+/* Cualquier grupo de minidramas ya guardado (para cuando YouTube no responde) */
+function miniAnyCached(){
+  for (let i = 0; i < MINI_SETS.length; i++) { const d = miniCached((miniSet + i) % MINI_SETS.length, true); if (d && (d.series.length || d.loose.length)) return d; }
+  return null;
+}
 function fetchMiniData(set){
   return miniInflight[set] ||= (async () => {
     try {
       const s = MINI_SETS[set];
       const g = groupSeries(await keepSpanish(await miniSearch(s.s, 'short', 50)));
       const data = {series:g.series, loose:g.loose, l:[]};
-      ytCacheSet('mini3-' + set, data);
+      ytCacheSet('mini2-' + set, data);
       return data;
     } finally { delete miniInflight[set]; }
   })();
@@ -1183,6 +1205,8 @@ async function loadMini(next){
     box.innerHTML = '<div class="empty">Buscando minidramas…</div>';
     try { data = await fetchMiniData(set); }
     catch (e) {
+      data = miniAnyCached();
+      if (data) { if (set !== miniSet) return; miniSeries = data.series; miniLoose = data.loose; miniLong = []; renderMini(); toast(ytErrMsg(e)); return; }
       if (ytBadKey(e)) { box.innerHTML = ownHTML() + ytKeyCard(true); bindYtKey(box, () => loadMini()); }
       else box.innerHTML = ownHTML() + `<div class="empty">${ytErrMsg(e)}</div>`;
       return;
@@ -1216,7 +1240,7 @@ $('#miniNext').addEventListener('click', () => loadMini(true));
 let homeMini = [], miniRowTried = false;
 function drawMiniRow(){
   const row = $('#miniRow'); if (!row) return;
-  homeMini = miniSeries.length ? miniSeries : ((miniCached(miniSet, true) || {}).series || []);
+  homeMini = miniSeries.length ? miniSeries : ((miniAnyCached() || {}).series || []);
   if (!homeMini.length && HAS_YT() && !miniRowTried) {
     miniRowTried = true;
     $('#miniTiles').innerHTML = skeleton(5); row.hidden = false;
@@ -1829,7 +1853,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 28;
+const APP_V = 29;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;
