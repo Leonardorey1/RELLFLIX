@@ -92,6 +92,11 @@ h1{font:clamp(44px,8vw,84px)/.95 "Bebas Neue",Impact,sans-serif;letter-spacing:1
 .poster.noimg .pt{inset:0;display:grid;place-items:center;text-align:center;background:none;font:22px/1 "Bebas Neue",Impact,sans-serif}
 .poster .fr{position:absolute;top:6px;left:6px;background:var(--free);color:#03281a;font-size:11px;font-weight:800;padding:2px 6px;border-radius:4px}
 .poster.mini .fr{background:#1f6bff;color:#fff}
+.poster.mini{aspect-ratio:9/16}
+#miniTiles .poster.noimg{aspect-ratio:9/16}#miniTiles .poster.noimg .pt{font-size:18px;padding:8px}
+.skl{display:block;height:1em;margin:6px 0;border-radius:6px;background:#1b2a4a;animation:pulse 1.2s ease-in-out infinite}
+.epi.sk{height:76px;animation:pulse 1.2s ease-in-out infinite}
+.dhead.loading{background:#0d1a36;animation:pulse 1.2s ease-in-out infinite}
 .poster.sk{animation:pulse 1.2s ease-in-out infinite}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,150px),1fr));gap:10px}
 .pgrid .poster{flex:none;width:100%}
@@ -308,7 +313,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   .dhead .ps{width:120px}
 }
 @media(min-width:721px){body{padding-bottom:0}}
-@media(prefers-reduced-motion:reduce){.tile,.poster{transition:none}.reels g,#splash .logo,.poster.sk{animation:none!important}.hero .hbg{transition:none}}
+@media(prefers-reduced-motion:reduce){.tile,.poster{transition:none}.reels g,#splash .logo,.poster.sk,.skl,.epi.sk,.dhead.loading{animation:none!important}.hero .hbg{transition:none}}
 </style>
 </head>
 <body>
@@ -506,7 +511,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
       <div class="acts"><button class="btn p sm" id="bkLoad" type="button">Restaurar lista</button></div>
     </div>
   </details>
-  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 24</p>
+  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 25</p>
 </section>
 
 <div class="admodal" id="installHelp" hidden>
@@ -524,9 +529,9 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <button data-v="lista" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
 </nav>
 
-<script src="config.js?v=24"></script>
-<script src="propias.js?v=24"></script>
-<script src="wallet.js?v=24"></script>
-<script src="app.js?v=24"></script>
+<script src="config.js?v=25"></script>
+<script src="propias.js?v=25"></script>
+<script src="wallet.js?v=25"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

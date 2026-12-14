@@ -109,6 +109,7 @@ $('#keyForm').addEventListener('submit', e => {
 });
 $('#keyChange').addEventListener('click', () => { apiBroken = false; keySetup(false); go('inicio'); setTimeout(() => $('#keyIn').focus(), 100); });
 let seasonEps = [];
+const epSkeleton = () => '<div class="epi sk" aria-hidden="true"></div>'.repeat(4);
 const discover = (p, page = 1) => tmdb('/discover/tv', {sort_by:'popularity.desc', without_genres:NOISE, include_adult:'false', with_original_language:'es', page, ...p});
 
 /* ---------- Mi lista (datos) ---------- */
@@ -146,6 +147,8 @@ const langName = c => LANGS[c] || 'Otro idioma';
 
 /* ---------- Navegación con historial ---------- */
 let current = null, playing = false, view = '';
+const scrollPos = {};
+try { history.scrollRestoration = 'manual'; } catch {}   // la app decide la posición al volver
 const TITLE0 = document.title;
 function show(v){
   if (v === 'ver' && !current) v = 'lista';
@@ -163,7 +166,7 @@ function show(v){
   if (v !== 'ver') stopPlayer();
   if (sec !== 'serie') { stopTrailer(); document.title = TITLE0; }
   renderLists();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, (v === 'inicio' || v === 'buscar' || v.startsWith('genero-')) && scrollPos[v] ? scrollPos[v] : 0);
   view = v;
   if (v === 'ver' && !playing) startPlayer(current);
   if (IN_APP) $('#extLink').textContent = '¿No carga? Ábrelo en el visor de REELFLIX ↗';
@@ -179,7 +182,7 @@ document.addEventListener('click', e => {
   const s = e.target.closest('[data-serie]'); if (s) { go('serie-' + s.dataset.serie); return; }
   const g = e.target.closest('[data-g]'); if (g) { go('genero-' + g.dataset.g); return; }
 });
-addEventListener('scroll', () => $('#top').classList.toggle('solid', scrollY > 40), {passive:true});
+addEventListener('scroll', () => { $('#top').classList.toggle('solid', scrollY > 40); if (view) scrollPos[view] = scrollY; }, {passive:true});
 
 /* ---------- Portada giratoria ---------- */
 let heroItems = [], heroIdx = 0, heroTimer = null;
@@ -223,8 +226,8 @@ async function loadHero(){
 function buildRows(){
   $('#catRows').innerHTML = CATS.map((c, i) => `<div class="rowwrap" id="cat${i}">
     <h2>${esc(c.t)}</h2><div class="row">${skeleton(7)}</div></div>`).join('');
-  CATS.forEach(async (c, i) => {
-    const box = $('#cat' + i);
+  const fill = async i => {
+    const c = CATS[i], box = $('#cat' + i);
     try {
       const r = await discover(c.p);
       const items = clean(r.results);
@@ -232,7 +235,12 @@ function buildRows(){
       box.querySelector('.row').innerHTML = items.map(s => posterHTML(s, c.free)).join('')
         + `<button class="poster noimg" data-g="${i}"><span class="pt">Ver todo →</span></button>`;
     } catch (e) { box.remove(); apiFail(e); }
-  });
+  };
+  // Las 3 primeras filas de una vez; las demás cuando el usuario se acerca (menos datos al abrir)
+  const io = 'IntersectionObserver' in window
+    ? new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) { io.unobserve(en.target); fill(+en.target.dataset.i); } }, {rootMargin:'600px 0px'})
+    : null;
+  CATS.forEach((c, i) => { const box = $('#cat' + i); box.dataset.i = i; if (i < 3 || !io) fill(i); else io.observe(box); });
 }
 
 
@@ -342,8 +350,12 @@ async function loadSerie(id){
   serieData = null;
   $('#dHead').style.backgroundImage = '';
   $('#dPoster').hidden = true;
-  $('#dTitle').textContent = 'Cargando…';
   for (const s of ['#dBadge', '#dMeta', '#dCta', '#dOverview', '#dProv', '#dSeasons', '#dEps', '#dCast', '#dSim', '#dMsg', '#ytBox']) $(s).innerHTML = '';
+  $('#ovMore')?.remove();
+  $('#dHead').classList.add('loading');
+  $('#dTitle').innerHTML = '<span class="skl" style="width:70%;height:.9em"></span>';
+  $('#dOverview').innerHTML = '<span class="skl"></span><span class="skl" style="width:80%"></span>';
+  $('#dEps').innerHTML = epSkeleton();
   ytState = null; seasonEps = [];
   $('#dYtWrap').hidden = true;
   let d;
@@ -351,12 +363,15 @@ async function loadSerie(id){
     d = await tmdb('/tv/' + id, {append_to_response:'videos,credits,recommendations,watch/providers', include_video_language:'es'});
   } catch (e) {
     if (seq !== serieSeq) return;
+    $('#dHead').classList.remove('loading');
     apiFail(e);
+    $('#dEps').innerHTML = '';
     $('#dTitle').textContent = 'No se pudo cargar esta serie';
     $('#dOverview').textContent = 'Revisa tu conexión e inténtalo de nuevo.';
     return;
   }
   if (seq !== serieSeq) return;
+  $('#dHead').classList.remove('loading');
   const spanish = d.original_language === 'es';
   for (const w of ['#dProvWrap', '#dSeasonsWrap', '#dCastWrap', '#dSimWrap']) $(w).hidden = !spanish;
   if (!spanish) {
@@ -428,7 +443,7 @@ $('#dSeasons').addEventListener('click', e => {
 let curSeason = 1;
 async function loadSeason(id, n, seq){
   curSeason = n;
-  $('#dEps').innerHTML = '<div class="empty">Cargando capítulos…</div>';
+  $('#dEps').innerHTML = epSkeleton();
   try {
     const s = await tmdb(`/tv/${id}/season/${n}`);
     if (seq !== serieSeq) return;
@@ -779,7 +794,7 @@ const MINI_SETS = [
 const SPANISH_HINT = /espanol|doblad|latino|castellano/;
 const MPKEY = 'reelflix-minip';
 let miniSet = (() => { try { return +localStorage.getItem('reelflix-miniset') || 0; } catch { return 0; } })() % MINI_SETS.length;
-let miniSeries = [], miniLoose = [], miniLong = [], feedItems = [], feedSeries = null, feedIdx = 0, miniLoading = false;
+let miniSeries = [], miniLoose = [], miniLong = [], feedItems = [], feedSeries = null, feedIdx = 0;
 const miniProg = (() => { try { return JSON.parse(localStorage.getItem(MPKEY)) || {}; } catch { return {}; } })();
 const saveProg = () => { try { localStorage.setItem(MPKEY, JSON.stringify(miniProg)); } catch {} };
 
@@ -853,7 +868,7 @@ async function loadSeriesEps(g){
       for (const it of r.items || []) {
         const sn = it.snippet || {};
         const id = sn.resourceId && sn.resourceId.videoId;
-        if (id && !/^(Deleted|Private) video$/i.test(sn.title || '')) raw.push({id, title:sn.title, ch:g.ch, chId:g.chId, thumb:(sn.thumbnails && (sn.thumbnails.high || sn.thumbnails.medium || {}).url) || ''});
+        if (id && !/^(Deleted|Private) video$/i.test(sn.title || '')) raw.push({id, title:sn.title, ch:g.ch, chId:g.chId, thumb:(sn.thumbnails && (sn.thumbnails.maxres || sn.thumbnails.standard || sn.thumbnails.high || sn.thumbnails.medium || {}).url) || ''});
       }
       token = r.nextPageToken; if (!token) break;
     }
@@ -893,30 +908,36 @@ function ownHTML(){
       <i>${esc(pr ? `Cap. ${pr.n}` : `${g.eps.length} cap.`)}</i><span>${esc(g.name)}<br><small style="font-weight:400">${esc(g.ch || '')}</small></span></button>`;
   }).join('')}</div>`;
 }
+/* Datos de minidramas: una búsqueda por día (el servidor la comparte entre todos) */
+const miniInflight = {};
+function miniCached(set, any){ try { const o = JSON.parse(localStorage.getItem(YTC + 'mini2-' + set)); if (o && o.v && (any || Date.now() - o.at < 864e5)) return o.v; } catch {} return null; }
+function fetchMiniData(set){
+  return miniInflight[set] ||= (async () => {
+    try {
+      const s = MINI_SETS[set];
+      const [sh, lg] = await Promise.all([miniSearch(s.s, 'short', 50), miniSearch(s.l, 'long')]);
+      const g = groupSeries(await keepSpanish(sh));
+      const data = {series:g.series, loose:g.loose, l:await keepSpanish(lg)};
+      ytCacheSet('mini2-' + set, data);
+      return data;
+    } finally { delete miniInflight[set]; }
+  })();
+}
 async function loadMini(next){
   const box = $('#miniBox');
   if (!HAS_YT()) { box.innerHTML = ownHTML() + ytKeyCard(false); bindYtKey(box, () => loadMini()); return; }
   if (next) { miniSet = (miniSet + 1) % MINI_SETS.length; try { localStorage.setItem('reelflix-miniset', miniSet); } catch {} }
-  const ck = 'mini2-' + miniSet;
-  let data = null;
-  try { const o = JSON.parse(localStorage.getItem(YTC + ck)); if (o && Date.now() - o.at < 864e5) data = o.v; } catch {}
+  let data = miniCached(miniSet);
   if (!data) {
-    if (miniLoading) return;
-    miniLoading = true;
+    const set = miniSet;
     box.innerHTML = '<div class="empty">Buscando minidramas…</div>';
-    try {
-      const set = MINI_SETS[miniSet];
-      const [sh, lg] = await Promise.all([miniSearch(set.s, 'short', 50), miniSearch(set.l, 'long')]);
-      const g = groupSeries(await keepSpanish(sh));
-      data = {series:g.series, loose:g.loose, l:await keepSpanish(lg)};
-      ytCacheSet(ck, data);
-    } catch (e) {
-      miniLoading = false;
+    try { data = await fetchMiniData(set); }
+    catch (e) {
       if (ytBadKey(e)) { box.innerHTML = ownHTML() + ytKeyCard(true); bindYtKey(box, () => loadMini()); }
       else box.innerHTML = ownHTML() + `<div class="empty">${ytErrMsg(e)}</div>`;
       return;
     }
-    miniLoading = false;
+    if (set !== miniSet) return;
   }
   miniSeries = data.series || []; miniLoose = data.loose || []; miniLong = data.l || [];
   renderMini();
@@ -942,22 +963,41 @@ function renderMini(){
 }
 $('#miniNext').addEventListener('click', () => loadMini(true));
 /* Fila de minidramas en Inicio (solo con lo ya guardado: no gasta búsquedas de YouTube) */
+let homeMini = [], miniRowTried = false;
 function drawMiniRow(){
   const row = $('#miniRow'); if (!row) return;
-  if (!miniSeries.length) {
-    try { const o = JSON.parse(localStorage.getItem(YTC + 'mini2-' + miniSet)); if (o && o.v) miniSeries = o.v.series || []; } catch {}
+  homeMini = miniSeries.length ? miniSeries : ((miniCached(miniSet, true) || {}).series || []);
+  if (!homeMini.length && HAS_YT() && !miniRowTried) {
+    miniRowTried = true;
+    $('#miniTiles').innerHTML = skeleton(5); row.hidden = false;
+    fetchMiniData(miniSet).then(drawMiniRow, drawMiniRow);
+    return;
   }
-  const tiles = miniSeries.slice(0, 12).map((g, i) => `<button class="poster mini" type="button" data-miniopen="${i}" aria-label="${esc(g.name)}">
+  const tiles = homeMini.slice(0, 12).map((g, i) => `<button class="poster mini" type="button" data-miniopen="${i}" aria-label="${esc(g.name)}">
       ${g.thumb ? `<img src="${esc(g.thumb)}" alt="" loading="lazy">` : ''}<span class="fr">Cap. ${miniProg[g.key] ? miniProg[g.key].n : g.eps[0].n}</span><span class="pt">${esc(g.name)}</span></button>`).join('');
   $('#miniTiles').innerHTML = tiles + `<button class="poster noimg" type="button" data-v="mini"><span class="pt">${tiles ? 'Ver todos →' : 'Ver minidramas →'}</span></button>`;
   row.hidden = false;
 }
 document.addEventListener('click', e => {
   const m = e.target.closest('[data-miniopen]'); if (!m) return;
-  const i = m.dataset.miniopen;
-  go('mini');
-  setTimeout(() => { const b = $(`#miniBox [data-ser="${i}"]`); b && b.click(); }, 80);
+  const g = homeMini[+m.dataset.miniopen]; if (g) openMiniSeries(g, m);
 });
+/* Abre una serie de minidramas en el visor vertical, donde iba */
+async function openMiniSeries(g, el){
+  if (el.disabled) return;
+  el.disabled = true; const badge = el.querySelector('i, .fr'); const old = badge && badge.textContent;
+  if (badge) badge.textContent = 'Cargando…';
+  try {
+    const eps = await loadSeriesEps(g);
+    feedItems = eps.length ? eps : g.eps;
+    feedSeries = g;
+    const pr = miniProg[g.key];
+    feedIdx = pr ? Math.max(0, feedItems.findIndex(x => x.n === pr.n)) : 0;
+    go('feed');
+  } catch (err) { if (badge) { badge.textContent = ytErrMsg(err); setTimeout(() => { badge.textContent = old; }, 4000); } return; }
+  finally { el.disabled = false; }
+  if (badge) badge.textContent = old;
+}
 $('#miniBox').addEventListener('click', async e => {
   const o = e.target.closest('[data-own]');
   if (o) {
@@ -968,21 +1008,7 @@ $('#miniBox').addEventListener('click', async e => {
     go('feed'); return;
   }
   const s = e.target.closest('[data-ser]');
-  if (s) {
-    const g = miniSeries[+s.dataset.ser]; if (!g || s.disabled) return;
-    s.disabled = true; const badge = s.querySelector('i'); const old = badge.textContent; badge.textContent = 'Cargando capítulos…';
-    try {
-      const eps = await loadSeriesEps(g);
-      feedItems = eps.length ? eps : g.eps;
-      feedSeries = g;
-      const pr = miniProg[g.key];
-      feedIdx = pr ? Math.max(0, feedItems.findIndex(x => x.n === pr.n)) : 0;
-      go('feed');
-    } catch (err) { badge.textContent = ytErrMsg(err); setTimeout(() => { badge.textContent = old; }, 4000); return; }
-    finally { s.disabled = false; }
-    badge.textContent = old;
-    return;
-  }
+  if (s) { const g = miniSeries[+s.dataset.ser]; if (g) openMiniSeries(g, s); return; }
   const lo = e.target.closest('[data-loose]');
   if (lo) { feedItems = miniLoose; feedSeries = null; feedIdx = +lo.dataset.loose; go('feed'); return; }
   const l = e.target.closest('[data-mlong]');
