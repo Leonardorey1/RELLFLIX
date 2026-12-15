@@ -333,6 +333,8 @@ let serieSeq = 0, serieData = null;
 function provLink(p, title, jw){
   const n = p.provider_name.toLowerCase(), q = encodeURIComponent(title);
   if (n.includes('tubi')) return 'https://tubitv.com/search/' + q;
+  if (n.includes('crunchyroll')) return 'https://www.crunchyroll.com/es/search?q=' + q;
+  if (n.includes('netflix')) return 'https://www.netflix.com/search?q=' + q;
   if (n.includes('youtube')) return 'https://www.youtube.com/results?search_query=' + q;
   if (n.includes('pluto')) return 'https://pluto.tv';
   if (n.includes('vix')) return 'https://vix.com';
@@ -1030,7 +1032,11 @@ async function renderOfficial(d, run){
         <div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
         <span>${esc(x.title)}<br><small>${esc(x.ch)}</small></span></button>`).join('')}</div>`
     : (of.pls.length ? '<p class="small">Mira las listas oficiales de abajo.</p>'
-      : `<div class="empty">No hay capítulos oficiales en español en YouTube.${$('#dProvWrap').hidden ? '' : ' Mira dónde está completa, arriba.'}</div>`);
+      : (() => {
+        const where = [...document.querySelectorAll('#dProv span')].map(x => x.textContent);
+        return `<div class="empty">${where.length ? `Los capítulos completos están en ${esc(where.join(' y '))}.` : 'No hay capítulos oficiales en español en YouTube.'}
+          Aquí solo se ven los que publican canales oficiales.</div>`;
+      })());
   box.querySelectorAll('[data-ofv]').forEach(b => b.onclick = () => { const x = of.vids[+b.dataset.ofv]; playTemp(d.name + ' · ' + x.title, 'https://www.youtube.com/watch?v=' + x.id); });
 }
 async function findEpisode(d, season, n){
@@ -1962,7 +1968,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 31;
+const APP_V = 32;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;
