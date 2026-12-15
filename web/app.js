@@ -276,11 +276,13 @@ async function doSearch(q){
     const [r, rm] = await Promise.all([tmdb('/search/tv', {query:q, include_adult:'false'}), tmdb('/search/movie', {query:q, include_adult:'false'}).catch(() => ({results:[]}))]);
     if (seq !== searchSeq) return;
     const items = clean(r.results);
+    const others = (r.results || []).filter(x => x && x.name && x.overview && x.original_language && x.original_language !== 'es' && x.poster_path && !(x.genre_ids || []).some(g => [10763, 10764, 10767].includes(g)));
     // Películas: solo las que ya se comprobó que se ven completas aquí
     const words = norm(q).split(' ').filter(w => w && !STOP.has(w));
     const inPool = movPool.filter(m => movieOk(m.id) && words.every(w => norm(m.title + ' ' + m.original_title).includes(w))).map(normMovie);
     const movies = inPool.concat((rm.results || []).map(normMovie).filter(m => movieOk(m.id) && !inPool.some(x => x.id === m.id)));
     $('#sRes').innerHTML = (items.length ? '<h2>Series</h2>' + `<div class="pgrid">${items.map(s => posterHTML(s)).join('')}</div>` : '')
+      + (others.length ? '<h2>Otras series</h2>' + `<div class="pgrid">${others.map(s => posterHTML(s)).join('')}</div>` : '')
       + '<h2>Películas</h2>' + (movies.length ? `<div class="pgrid">${movies.map(s => posterHTML(s)).join('')}</div>` : '')
       + `<div id="movFind"><button class="btn b sm" type="button" id="movFindBtn">🎬 Buscar “${esc(q)}” completa</button></div>`;
     $('#movFindBtn').onclick = () => findMoviesFor(q);
@@ -392,7 +394,8 @@ async function loadSerie(id){
   $('#dOverview').innerHTML = '<span class="skl"></span><span class="skl" style="width:80%"></span>';
   $('#dEps').innerHTML = epSkeleton();
   ytState = null; seasonEps = [];
-  $('#dYtWrap').hidden = true;
+  $('#dYtWrap').hidden = true; $('#dOfWrap').hidden = true;
+  $('#dYtWrap h2').textContent = 'Más opciones en YouTube';
   let d;
   try {
     d = await tmdb('/tv/' + id, {append_to_response:'videos,credits,recommendations,watch/providers', include_video_language:'es'});
@@ -408,16 +411,10 @@ async function loadSerie(id){
   if (seq !== serieSeq) return;
   $('#dHead').classList.remove('loading');
   $('#v-serie').classList.remove('ismovie');
-  const spanish = d.original_language === 'es';
-  for (const w of ['#dProvWrap', '#dSeasonsWrap', '#dCastWrap', '#dSimWrap']) $(w).hidden = !spanish;
-  if (!spanish) {
-    serieData = null;
-    $('#dTitle').textContent = d.name;
-    $('#dOverview').textContent = 'Esta serie no es hablada en español.';
-    $('#dCta').innerHTML = `<button class="btn w" data-v="inicio">Volver al inicio</button>` + (byTmdb(d.id) ? `<button class="btn b" id="dRm">Quitar de mi lista</button>` : '');
-    if ($('#dRm')) $('#dRm').onclick = () => { list = list.filter(i => i.tmdb !== d.id); save(); renderLists(); $('#dRm').remove(); };
-    return;
-  }
+  // Series no habladas en español (anime, por ejemplo): solo se reproduce lo de canales oficiales
+  const dub = isDub(d);
+  for (const w of ['#dProvWrap', '#dSeasonsWrap', '#dCastWrap', '#dSimWrap']) $(w).hidden = false;
+  $('#dOfWrap').hidden = !dub; $('#dOf').innerHTML = '';
   serieData = d;
   const needName = d.original_language !== 'es' && d.name === d.original_name;
   if (!d.overview || needName) {
@@ -451,8 +448,12 @@ async function loadSerie(id){
   renderSerieCta(d);
   renderYt(d);
 
-  $('#dProvWrap').hidden = !free.length;
-  $('#dProv').innerHTML = free.length ? provHTML(free, d.name, wp.link, true) : '';
+  // En las dobladas se dice dónde está completa de forma legal (también de pago)
+  const prov = dub ? uniq([...free, ...(wp.flatrate || [])]) : free;
+  $('#dProvH').textContent = dub ? 'Completa en' : 'Gratis en';
+  $('#dProvWrap').hidden = !prov.length;
+  $('#dProv').innerHTML = prov.length ? provHTML(prov, d.name, wp.link, !dub) : '';
+  if (dub) renderOfficial(d);
   const linked = byTmdb(d.id), le = linked && linked.url && embed(linked.url);
   if (le && le.list) $('#dYtWrap').hidden = false;   // ya eligió una lista de YouTube: se muestra
 
@@ -482,7 +483,7 @@ async function loadMovie(id){
   $('#dHead').classList.add('loading');
   $('#dTitle').innerHTML = '<span class="skl" style="width:70%;height:.9em"></span>';
   $('#dOverview').innerHTML = '<span class="skl"></span><span class="skl" style="width:80%"></span>';
-  for (const w of ['#dYtWrap', '#dSeasonsWrap', '#dProvWrap']) $(w).hidden = true;
+  for (const w of ['#dYtWrap', '#dSeasonsWrap', '#dProvWrap', '#dOfWrap']) $(w).hidden = true;
   let d;
   try { d = await tmdb('/movie/' + id, {append_to_response:'videos,credits,recommendations,watch/providers', include_video_language:'es'}); }
   catch (e) {
@@ -855,6 +856,7 @@ async function renderYt(d, opts = {}){
     return;
   }
   let pls = ytCacheGet('s2-' + d.id);
+  if (isDub(d) && !(pls && pls.length)) { box.innerHTML = ''; return; }
   if (!pls && !opts.search) {
     box.innerHTML = `<button class="btn w" id="ytGo" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg> Buscar lista de capítulos</button>`;
     $('#ytGo').onclick = () => renderYt(d, {search:true});
@@ -950,6 +952,87 @@ function epMatch(title, season, n){
   const tm = t.match(/temporada\s*(\d+)/);
   return season > 1 ? !!(tm && +tm[1] === season) : !(tm && +tm[1] > 1);
 }
+/* ---------- Series dobladas: canales oficiales (oficiales.js) ---------- */
+const OFICIALES = (window.REELFLIX_OFICIALES || []).filter(c => c && (c.id || c.n));
+const isDub = d => !!d && !!d.original_language && d.original_language !== 'es';
+const OF_JUNK = /trailer|avance|promo|reaccion|resumen|shorts|clip|escena|opening|ending|amv|teaser/;
+async function officialChannels(){
+  const out = [];
+  for (const c of OFICIALES) {
+    if (c.id) { out.push({id:c.id, n:c.n || ''}); continue; }
+    const ck = 'ofc-' + norm(c.n).replace(/ /g, '_');
+    let v = ytCacheGet(ck);
+    if (!v) {
+      const r = await ytApi('search', {part:'snippet', type:'channel', q:c.n, maxResults:5});
+      const hit = (r.items || []).find(i => i.snippet && norm(i.snippet.title) === norm(c.n));   // solo el nombre exacto
+      v = hit ? {id:hit.snippet.channelId} : {none:true};
+      ytCacheSet(ck, v);
+    }
+    if (v.id) out.push({id:v.id, n:c.n});
+  }
+  return out;
+}
+const ofInflight = {};
+function findOfficial(d){
+  const ck = 'of-' + d.id;
+  const c = ytCacheGet(ck); if (c) return Promise.resolve(c);
+  return ofInflight[d.id] ||= (async () => {
+    try {
+      const names = [...new Set([d.name, d.original_name].filter(Boolean))];
+      const fits = t => names.some(nm => { const w = norm(nm).split(' ').filter(x => x && !STOP.has(x)); return w.length && w.every(x => norm(t).includes(x)); });
+      const vids = [], pls = [];
+      for (const ch of await officialChannels()) {
+        const r = await ytApi('search', {part:'snippet', type:'video,playlist', channelId:ch.id, q:d.name, maxResults:25, safeSearch:'moderate'});
+        for (const i of r.items || []) {
+          const sn = i.snippet || {}, t = sn.title || '';
+          if (!fits(t) || OF_JUNK.test(norm(t)) || BAD_LANG.test(norm(t))) continue;
+          const thumb = (sn.thumbnails && (sn.thumbnails.high || sn.thumbnails.medium || {}).url) || '';
+          if (i.id && i.id.videoId) vids.push({id:i.id.videoId, title:t, ch:sn.channelTitle || ch.n, thumb});
+          else if (i.id && i.id.playlistId) pls.push({id:i.id.playlistId, title:t, channel:sn.channelTitle || ch.n, thumb});
+        }
+      }
+      const audio = vids.length ? await audioMap(vids.map(v => v.id)) : {};
+      const okV = vids.filter((v, i) => vids.findIndex(x => x.id === v.id) === i && (audio[v.id] ? /^es/i.test(audio[v.id]) : SPANISH_HINT.test(norm(v.title))));
+      okV.sort((a, b) => ((parseEp(a.title) || {}).n || 1e4) - ((parseEp(b.title) || {}).n || 1e4));
+      let okP = [];
+      if (pls.length) {
+        const det = await ytApi('playlists', {part:'snippet,contentDetails', id:pls.map(p => p.id).join(','), maxResults:25});
+        const cnt = Object.fromEntries((det.items || []).map(p => [p.id, (p.contentDetails && p.contentDetails.itemCount) || 0]));
+        for (const p of pls) if ((cnt[p.id] || 0) >= 2 && (SPANISH_HINT.test(norm(p.title)) || await audioSpanish(p.id))) okP.push({...p, count:cnt[p.id], score:0});
+      }
+      const res = {vids:okV, pls:okP};
+      ytCacheSet(ck, res);
+      if (okP.length) ytCacheSet('s2-' + d.id, okP);
+      return res;
+    } finally { delete ofInflight[d.id]; }
+  })();
+}
+async function renderOfficial(d, run){
+  const box = $('#dOf'), seq = serieSeq;
+  $('#dOfWrap').hidden = false;
+  let of = ytCacheGet('of-' + d.id);
+  if (!of && !run) {
+    box.innerHTML = `<p class="small">Solo se ven capítulos publicados por canales oficiales.</p>
+      <button class="btn w sm" type="button" id="ofGo">▶ Buscar capítulos oficiales en español</button>`;
+    $('#ofGo').onclick = () => renderOfficial(d, true);
+    return;
+  }
+  if (!of) {
+    if (!HAS_YT()) { box.innerHTML = ytKeyCard(false); bindYtKey(box, () => renderOfficial(d, true)); return; }
+    box.innerHTML = '<div class="empty">Buscando en canales oficiales…</div>';
+    try { of = await findOfficial(d); }
+    catch (e) { if (seq === serieSeq) box.innerHTML = `<div class="empty">${ytErrMsg(e)}</div>`; return; }
+    if (seq !== serieSeq) return;
+  }
+  if (of.pls.length) { $('#dYtWrap h2').textContent = 'Listas oficiales'; $('#dYtWrap').hidden = false; renderYt(d); }
+  box.innerHTML = of.vids.length
+    ? `<div class="yteps">${of.vids.map((x, i) => `<button class="ytep" type="button" data-ofv="${i}">
+        <div class="th" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
+        <span>${esc(x.title)}<br><small>${esc(x.ch)}</small></span></button>`).join('')}</div>`
+    : (of.pls.length ? '<p class="small">Mira las listas oficiales de abajo.</p>'
+      : `<div class="empty">No hay capítulos oficiales en español en YouTube.${$('#dProvWrap').hidden ? '' : ' Mira dónde está completa, arriba.'}</div>`);
+  box.querySelectorAll('[data-ofv]').forEach(b => b.onclick = () => { const x = of.vids[+b.dataset.ofv]; playTemp(d.name + ' · ' + x.title, 'https://www.youtube.com/watch?v=' + x.id); });
+}
 async function findEpisode(d, season, n){
   const ck = `ep-${d.id}-${season}-${n}`;
   const c = ytCacheGet(ck); if (c) return c.none ? null : c;
@@ -960,7 +1043,13 @@ async function findEpisode(d, season, n){
     const hit = items && items.find(x => epMatch(x.title, season, n));
     if (hit) { const res = {kind:'pl', pl:pl.id, pos:hit.pos, title:hit.title}; ytCacheSet(ck, res); return res; }
   }
-  // 2) Búsqueda del capítulo en YouTube
+  // 2) Series dobladas: solo lo publicado por canales oficiales, nunca una búsqueda abierta
+  if (isDub(d)) {
+    const of = await findOfficial(d);
+    const hit = of.vids.find(v => epMatch(v.title, season, n)) || (of.vids.length === 1 && n === 1 ? of.vids[0] : null);
+    return hit ? {kind:'video', id:hit.id, title:hit.title, alts:[]} : null;
+  }
+  // 3) Búsqueda del capítulo en YouTube
   const q = d.name + (season > 1 ? ` temporada ${season}` : '') + ` capitulo ${n}`;
   const r = await ytApi('search', {part:'snippet', type:'video', videoEmbeddable:'true', q, maxResults:8, regionCode:REGION, relevanceLanguage:'es', safeSearch:'moderate'});
   const words = norm(d.name).split(' ').filter(w => w && !STOP.has(w));
@@ -1015,6 +1104,7 @@ async function playEpisode(d, season, n, el){
   if (lab) lab.textContent = 'Buscando…';
   try {
     const it = await prepEpisode(d, season, n);
+    if (!it && isDub(d)) { toast(`El capítulo ${n} no está en canales oficiales.`); renderOfficial(d); $('#dOfWrap').scrollIntoView({behavior:'smooth', block:'start'}); return; }
     if (!it) { toast(`No se encontró el capítulo ${n}.`); showYtPlanB(d); return; }
     pendingCtx = {d, season, n, eps:season === curSeason && seasonEps.length ? seasonEps : [{n, name:'Capítulo ' + n}]};
     play(it.id);
@@ -1872,7 +1962,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 30;
+const APP_V = 31;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;

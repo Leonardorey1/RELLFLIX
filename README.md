@@ -65,3 +65,11 @@ videos que fallaron, desbloqueos y anuncios. No envía nombres, correos, ubicaci
   Worker como enlace con el nombre **DB** y volver a pegar/implementar `servidor/reelflix-servidor.js`.
   La tabla se crea sola. `/estado` debe decir `"contador":true`.
 - Opcional: una variable secreta **CLAVE_STATS** para que las estadísticas pidan clave.
+
+## Series dobladas al español (anime y otras)
+
+Las series cuyo idioma original no es el español (por ejemplo, One Piece) aparecen en
+*Buscar → Otras series*. En su ficha, REELFLIX solo reproduce capítulos publicados por
+**canales oficiales** y dice dónde está completa de forma legal ("Completa en").
+La lista de canales está en `web/oficiales.js`: pon el nombre exacto del canal (o su
+identificador UC…). Agrega solo canales oficiales.
