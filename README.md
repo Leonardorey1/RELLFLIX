@@ -73,3 +73,5 @@ Las series cuyo idioma original no es el español (por ejemplo, One Piece) apare
 **canales oficiales** y dice dónde está completa de forma legal ("Completa en").
 La lista de canales está en `web/oficiales.js`: pon el nombre exacto del canal (o su
 identificador UC…). Agrega solo canales oficiales.
+En Inicio, la fila **"Anime gratis en español"** muestra las listas completas que esos
+canales oficiales publican en YouTube con doblaje (3 capítulos o más). Si no hay, la fila no aparece.

@@ -1039,6 +1039,62 @@ async function renderOfficial(d, run){
       })());
   box.querySelectorAll('[data-ofv]').forEach(b => b.onclick = () => { const x = of.vids[+b.dataset.ofv]; playTemp(d.name + ' · ' + x.title, 'https://www.youtube.com/watch?v=' + x.id); });
 }
+/* ---------- Fila "Anime gratis en español": listas completas de canales oficiales ---------- */
+let animeItems = [];
+async function animeFetch(){
+  const day = 'anime-' + new Date().toLocaleDateString('sv');
+  const c = ytCacheGet(day); if (c) return c;
+  try {
+    const out = [];
+    for (const ch of await officialChannels()) {
+      const r = await ytApi('search', {part:'snippet', type:'playlist', channelId:ch.id, q:'capítulos español latino castellano doblaje', maxResults:25, safeSearch:'moderate'});
+      const pls = (r.items || []).filter(i => i.id && i.id.playlistId && i.snippet && !OF_JUNK.test(norm(i.snippet.title)) && !BAD_LANG.test(norm(i.snippet.title)))
+        .map(i => ({id:i.id.playlistId, t:i.snippet.title, ch:i.snippet.channelTitle || ch.n,
+          thumb:(i.snippet.thumbnails && (i.snippet.thumbnails.high || i.snippet.thumbnails.medium || {}).url) || ''}));
+      if (!pls.length) continue;
+      const det = await ytApi('playlists', {part:'contentDetails', id:pls.map(p => p.id).join(','), maxResults:25});
+      const cnt = Object.fromEntries((det.items || []).map(p => [p.id, (p.contentDetails && p.contentDetails.itemCount) || 0]));
+      let checks = 0;
+      for (const p of pls) {
+        if ((cnt[p.id] || 0) < 3) continue;
+        let es = SPANISH_HINT.test(norm(p.t));
+        if (!es && checks < 6) { checks++; es = await audioSpanish(p.id); }
+        if (es) out.push({...p, n:cnt[p.id]});
+      }
+    }
+    ytCacheSet(day, out);
+    if (out.length) ytCacheSet('anime-last', out);
+    return out;
+  } catch (e) { return ytCacheGet('anime-last') || []; }   // YouTube no respondió: lo último que funcionó
+}
+async function drawAnimeRow(){
+  const row = $('#animeRow'); if (!row) return;
+  if (!HAS_YT() || !OFICIALES.length) { row.hidden = true; return; }
+  $('#animeTiles').innerHTML = '<div class="tile skl" aria-hidden="true"></div>'.repeat(3);
+  animeItems = await animeFetch();
+  if (!animeItems.length) { row.hidden = true; return; }
+  $('#animeTiles').innerHTML = animeItems.map((x, i) => `<button class="tile img" type="button" data-anime="${i}">
+    <div class="bgc" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
+    <div class="nm">${esc(x.t)}</div>
+    <div class="ft"><span>${esc(x.ch)}</span><span>${x.n} cap.</span></div></button>`).join('');
+  row.hidden = false;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-anime]'); if (!b) return;
+  const x = animeItems[+b.dataset.anime]; if (!x) return;
+  const url = 'https://www.youtube.com/playlist?list=' + x.id;
+  let it = list.find(i => i.url === url);
+  if (!it) { it = {id:String(uid++), t:x.t, url, thumb:x.thumb}; list.unshift(it); save(); renderLists(); }
+  pendingCtx = null;
+  play(it.id);
+});
+// Solo busca cuando el usuario baja hasta la fila (no gasta búsquedas al abrir)
+(() => {
+  const row = $('#animeRow'); if (!row) return;
+  if (!('IntersectionObserver' in window)) { drawAnimeRow(); return; }
+  const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); drawAnimeRow(); } }, {rootMargin:'300px 0px'});
+  io.observe(row);
+})();
 async function findEpisode(d, season, n){
   const ck = `ep-${d.id}-${season}-${n}`;
   const c = ytCacheGet(ck); if (c) return c.none ? null : c;
@@ -1794,7 +1850,7 @@ function tileFor(it, preferPlay){
   const e = it.url ? embed(it.url) : null;
   const c = e ? (e.kind === 'YouTube' ? ['#4da3ff','#0d3c94'] : ['#6fb6ff','#123a80']) : ['#2a4d8f','#0a1630'];
   const pct = it.dur ? Math.min(100, Math.round(100 * (it.time || 0) / it.dur)) : 0;
-  const pic = it.backdrop ? img('w780', it.backdrop) : '';
+  const pic = it.backdrop ? img('w780', it.backdrop) : (it.thumb || '');
   const ficha = it.tmdb ? `data-serie="${+it.tmdb}"` : it.movie ? `data-peli="${+it.movie}"` : '';
   const act = (preferPlay && e) || !ficha ? `data-play="${esc(it.id)}"` : ficha;
   const right = e ? (it.time > 5 ? '▶ Seguir' : '▶ Ver') : ficha ? 'Ver ficha' : 'Abrir ↗';
@@ -1968,7 +2024,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 32;
+const APP_V = 33;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;
