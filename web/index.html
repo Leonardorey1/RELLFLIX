@@ -326,6 +326,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
     <button data-v="inicio" aria-current="true">Inicio</button>
     <button data-v="buscar" aria-current="false">Buscar</button>
     <button data-v="mini" aria-current="false">Minidramas</button>
+    <button data-v="anime" aria-current="false">Anime</button>
     <button data-v="lista" aria-current="false">Mi lista</button>
   </nav>
   <button class="ibtn" id="installTop" type="button" hidden>📲 Instalar</button>
@@ -467,6 +468,17 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <div class="feednav"><button type="button" id="feedUp" aria-label="Anterior">▲</button><button type="button" id="feedDown" aria-label="Siguiente">▼</button></div>
 </div>
 
+<!-- ANIME -->
+<section id="v-anime" class="page" hidden>
+  <h1>Anime</h1>
+  <h2>Gratis aquí</h2>
+  <div class="row" id="anFree"></div>
+  <div id="anAdsWrap" hidden><h2>Gratis con anuncios en Colombia</h2><div class="pgrid" id="anAds"></div></div>
+  <h2>Populares</h2>
+  <div class="pgrid" id="anPop"></div>
+  <div class="acts" style="justify-content:center;margin-top:18px"><button class="btn b" id="anMore" type="button" hidden>Cargar más</button></div>
+</section>
+
 <!-- MI LISTA -->
 <section id="v-lista" class="page" hidden>
   <h1>Mi lista</h1>
@@ -522,7 +534,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
       <div class="acts"><button class="btn p sm" id="bkLoad" type="button">Restaurar lista</button></div>
     </div>
   </details>
-  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 33</p>
+  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 34</p>
 </section>
 
 <div class="admodal" id="installHelp" hidden>
@@ -537,13 +549,14 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <button data-v="inicio" aria-current="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Inicio</button>
   <button data-v="buscar" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Buscar</button>
   <button data-v="mini" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 2h8a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1zm2 4.5 5 3.5-5 3.5z"/></svg>Minidramas</button>
+  <button data-v="anime" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 9.5 8.5 3 9.3l4.9 4.4L6.6 20 12 16.8 17.4 20l-1.3-6.3L21 9.3l-6.5-.8z"/></svg>Anime</button>
   <button data-v="lista" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
 </nav>
 
-<script src="config.js?v=33"></script>
-<script src="propias.js?v=33"></script>
-<script src="oficiales.js?v=33"></script>
-<script src="wallet.js?v=33"></script>
-<script src="app.js?v=33"></script>
+<script src="config.js?v=34"></script>
+<script src="propias.js?v=34"></script>
+<script src="oficiales.js?v=34"></script>
+<script src="wallet.js?v=34"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

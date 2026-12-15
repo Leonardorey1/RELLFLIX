@@ -176,9 +176,9 @@ function show(v){
   else if (v.startsWith('genero-')) { sec = 'buscar'; tab = 'buscar'; }
   else if (v === 'ver') { sec = 'lista'; tab = 'lista'; }
   else if (v === 'feed') { sec = 'mini'; tab = 'mini'; }
-  else if (!['inicio', 'buscar', 'lista', 'mini'].includes(v)) { sec = tab = 'inicio'; }
+  else if (!['inicio', 'buscar', 'lista', 'mini', 'anime'].includes(v)) { sec = tab = 'inicio'; }
   for (const b of document.querySelectorAll('[aria-current]')) if (b.dataset.v) b.setAttribute('aria-current', b.dataset.v === tab);
-  for (const s of ['inicio', 'buscar', 'serie', 'lista', 'mini']) $('#v-' + s).hidden = s !== sec;
+  for (const s of ['inicio', 'buscar', 'serie', 'lista', 'mini', 'anime']) $('#v-' + s).hidden = s !== sec;
   if (v === 'feed' && feedItems.length) openFeed(); else closeFeed();
   $('#v-lista').classList.toggle('watching', v === 'ver');
   if (v !== 'ver') stopPlayer();
@@ -193,6 +193,7 @@ function show(v){
   if (v === 'buscar') { $('#bTitle').textContent = 'Buscar'; if ($('#q').value.trim()) doSearch($('#q').value); else { $('#sRes').innerHTML = ''; $('#ytSearch').innerHTML = ''; } setTimeout(() => $('#q').focus({preventScroll:true}), 50); }
   if (v.startsWith('genero-')) loadGenre(+v.slice(7));
   if (v === 'mini') loadMini();
+  if (v === 'anime') loadAnime();
 }
 function go(v){ if (location.hash.slice(1) === v) show(v); else location.hash = v; }
 addEventListener('hashchange', () => show(location.hash.slice(1) || 'inicio'));
@@ -1073,12 +1074,49 @@ async function drawAnimeRow(){
   $('#animeTiles').innerHTML = '<div class="tile skl" aria-hidden="true"></div>'.repeat(3);
   animeItems = await animeFetch();
   if (!animeItems.length) { row.hidden = true; return; }
-  $('#animeTiles').innerHTML = animeItems.map((x, i) => `<button class="tile img" type="button" data-anime="${i}">
+  $('#animeTiles').innerHTML = animeTiles() + '<button class="tile" type="button" data-v="anime"><div class="bgc" style="background:linear-gradient(135deg,#1f6bff,#0a1d55)"></div><div class="nm">Ver todo →</div></button>';
+  row.hidden = false;
+}
+const animeTiles = () => animeItems.map((x, i) => `<button class="tile img" type="button" data-anime="${i}">
     <div class="bgc" style="${x.thumb ? `background-image:url(&quot;${esc(x.thumb)}&quot;)` : ''}"></div>
     <div class="nm">${esc(x.t)}</div>
     <div class="ft"><span>${esc(x.ch)}</span><span>${x.n} cap.</span></div></button>`).join('');
-  row.hidden = false;
+/* ---------- Sección Anime: fichas de TMDB + lo oficial gratis ---------- */
+let anPage = 0, anBusy = false;
+const ANIME_P = {with_genres:16, with_original_language:'ja', sort_by:'popularity.desc', include_adult:'false'};
+const animeClean = arr => (arr || []).filter(x => x && x.name && x.poster_path && x.overview);
+async function loadAnime(){
+  // Gratis aquí (listas oficiales; usa la misma caché diaria que la fila de Inicio)
+  const fr = $('#anFree');
+  if (!HAS_YT() || !OFICIALES.length) fr.innerHTML = '<div class="empty">Por ahora no hay anime oficial gratis en YouTube.</div>';
+  else {
+    if (!animeItems.length) { fr.innerHTML = '<div class="tile skl" aria-hidden="true"></div>'.repeat(3); animeItems = await animeFetch(); }
+    fr.innerHTML = animeItems.length ? animeTiles() : '<div class="empty">Por ahora no hay anime oficial gratis en YouTube.</div>';
+  }
+  if (anPage) return;   // el catálogo ya está cargado
+  $('#anPop').innerHTML = skeleton(12);
+  try {
+    const [pop, ads] = await Promise.all([
+      tmdb('/discover/tv', {...ANIME_P, page:1}),
+      tmdb('/discover/tv', {...ANIME_P, watch_region:REGION, with_watch_monetization_types:'free|ads', page:1}).catch(() => ({results:[]}))]);
+    anPage = 1;
+    const ad = animeClean(ads.results);
+    $('#anAdsWrap').hidden = !ad.length;
+    $('#anAds').innerHTML = ad.map(x => posterHTML(x, true)).join('');
+    $('#anPop').innerHTML = animeClean(pop.results).map(x => posterHTML(x)).join('') || '<div class="empty">Nada por ahora.</div>';
+    $('#anMore').hidden = !(pop.page < pop.total_pages);
+  } catch (e) { apiFail(e); $('#anPop').innerHTML = '<div class="empty">Catálogo no disponible.</div>'; }
 }
+$('#anMore').addEventListener('click', async () => {
+  if (anBusy) return; anBusy = true; $('#anMore').textContent = 'Cargando…';
+  try {
+    const r = await tmdb('/discover/tv', {...ANIME_P, page:anPage + 1});
+    anPage = r.page;
+    $('#anPop').insertAdjacentHTML('beforeend', animeClean(r.results).map(x => posterHTML(x)).join(''));
+    $('#anMore').hidden = !(r.page < r.total_pages && r.page < 20);
+  } catch (e) { toast('No cargó. Intenta de nuevo.'); }
+  finally { anBusy = false; $('#anMore').textContent = 'Cargar más'; }
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-anime]'); if (!b) return;
   const x = animeItems[+b.dataset.anime]; if (!x) return;
@@ -2024,7 +2062,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 33;
+const APP_V = 34;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;

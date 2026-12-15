@@ -75,3 +75,4 @@ La lista de canales está en `web/oficiales.js`: pon el nombre exacto del canal 
 identificador UC…). Agrega solo canales oficiales.
 En Inicio, la fila **"Anime gratis en español"** muestra las listas completas que esos
 canales oficiales publican en YouTube con doblaje (3 capítulos o más). Si no hay, la fila no aparece.
+La pestaña **Anime** reúne lo oficial gratis ("Gratis aquí"), anime gratis con anuncios en Colombia y los más populares, cada uno con su ficha y enlaces a donde está completo.
