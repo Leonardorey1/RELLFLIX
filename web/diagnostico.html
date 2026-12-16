@@ -87,6 +87,17 @@ async function test(name, url, check){
     }
   } catch (e) { set(dr, false, 'No hubo respuesta: ' + (e && e.message || e) + ' (el servidor se cayó o la conexión falló)'); }
 
+  // Internet Archive (clásicos de dominio público), consulta directa como la de la app
+  const ia = row('Internet Archive (clásicos)');
+  try {
+    const u = new URL('https://archive.org/advancedsearch.php');
+    u.searchParams.set('q', 'mediatype:movies AND collection:(feature_films OR classic_tv OR classic_cartoons OR animationandcartoons) AND language:(spa OR spanish OR "español" OR espanol) AND -collection:opensource_movies');
+    u.searchParams.append('fl[]', 'identifier'); u.searchParams.set('rows', '50'); u.searchParams.set('output', 'json');
+    const r = await fetch(u, {cache:'no-store'}); const j = await r.json();
+    const n = (j.response && j.response.numFound) || 0;
+    set(ia, r.ok && n > 0, r.ok ? `Hay ${n} videos en español de dominio público` : 'Error ' + r.status);
+  } catch (e) { set(ia, false, 'No hubo respuesta: ' + (e && e.message || e) + ' (puede ser que el navegador bloquee la consulta directa)'); }
+
   // Reproductor de YouTube dentro de la página
   const pr = row('Reproductor de YouTube');
   const box = document.createElement('div'); box.id = 'ytp';

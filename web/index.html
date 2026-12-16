@@ -54,6 +54,9 @@ h1{font:clamp(44px,8vw,84px)/.95 "Bebas Neue",Impact,sans-serif;letter-spacing:1
 .hero p{color:#c9d8f5;font-size:16px;margin:0 0 20px;max-width:52ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px;color:#c9d8f5;margin:0 0 10px;align-items:center}
 .meta .rt{color:var(--free);font-weight:800}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px;margin-top:14px}
+.tgrid .tile{flex:none;width:100%}
+.tgrid .tile.img .nm{font-size:17px}
 .chip{border:1px solid rgba(168,212,255,.45);border-radius:4px;padding:0 6px;font-size:12px}
 .dots{display:flex;gap:6px;margin-top:22px}
 .dots button{width:22px;height:4px;border-radius:2px;border:0;padding:0;background:rgba(255,255,255,.3);cursor:pointer}
@@ -392,6 +395,10 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
     <h2>Anime gratis en español</h2>
     <div class="row" id="animeTiles"></div>
   </div>
+  <div class="rowwrap" id="iaRow">
+    <h2>Clásicos gratis</h2>
+    <div class="row" id="iaTiles"></div>
+  </div>
   <div class="rowwrap" id="mineRow" hidden>
     <h2>Mi lista</h2>
     <div class="row" id="mineTiles"></div>
@@ -468,6 +475,15 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <div class="feednav"><button type="button" id="feedUp" aria-label="Anterior">▲</button><button type="button" id="feedDown" aria-label="Siguiente">▼</button></div>
 </div>
 
+<!-- CLÁSICOS (Internet Archive, dominio público) -->
+<section id="v-clasicos" class="page" hidden>
+  <h1>Clásicos gratis</h1>
+  <p class="small">Películas, dibujos y series de dominio público en español, desde Internet Archive.</p>
+  <div class="seasons" id="iaCats"></div>
+  <div class="tgrid" id="iaGrid"></div>
+  <div class="acts" style="justify-content:center;margin-top:18px"><button class="btn b" id="iaMore" type="button" hidden>Cargar más</button></div>
+</section>
+
 <!-- ANIME -->
 <section id="v-anime" class="page" hidden>
   <h1>Anime</h1>
@@ -534,7 +550,7 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
       <div class="acts"><button class="btn p sm" id="bkLoad" type="button">Restaurar lista</button></div>
     </div>
   </details>
-  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 34</p>
+  <p class="small" style="text-align:center;margin-top:28px">REELFLIX · versión web 35</p>
 </section>
 
 <div class="admodal" id="installHelp" hidden>
@@ -553,10 +569,10 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;backgro
   <button data-v="lista" aria-current="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16v2H4zm0 6h16v2H4zm0 6h10v2H4zm13-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></svg>Mi lista</button>
 </nav>
 
-<script src="config.js?v=34"></script>
-<script src="propias.js?v=34"></script>
-<script src="oficiales.js?v=34"></script>
-<script src="wallet.js?v=34"></script>
-<script src="app.js?v=34"></script>
+<script src="config.js?v=35"></script>
+<script src="propias.js?v=35"></script>
+<script src="oficiales.js?v=35"></script>
+<script src="wallet.js?v=35"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>

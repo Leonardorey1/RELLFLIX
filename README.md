@@ -76,3 +76,10 @@ identificador UC…). Agrega solo canales oficiales.
 En Inicio, la fila **"Anime gratis en español"** muestra las listas completas que esos
 canales oficiales publican en YouTube con doblaje (3 capítulos o más). Si no hay, la fila no aparece.
 La pestaña **Anime** reúne lo oficial gratis ("Gratis aquí"), anime gratis con anuncios en Colombia y los más populares, cada uno con su ficha y enlaces a donde está completo.
+
+## Clásicos gratis (Internet Archive)
+
+La fila **"Clásicos gratis"** de Inicio y su página (*Ver todo*) muestran películas, dibujos y
+series de **dominio público en español** desde Internet Archive (archive.org). Se ven dentro de la
+app, sin clave y sin límite diario. Solo se usan colecciones curadas de dominio público
+(`feature_films`, `classic_tv`, `classic_cartoons`, `animationandcartoons`); nunca "Community Video".

@@ -176,9 +176,10 @@ function show(v){
   else if (v.startsWith('genero-')) { sec = 'buscar'; tab = 'buscar'; }
   else if (v === 'ver') { sec = 'lista'; tab = 'lista'; }
   else if (v === 'feed') { sec = 'mini'; tab = 'mini'; }
+  else if (v === 'clasicos') { tab = 'inicio'; }
   else if (!['inicio', 'buscar', 'lista', 'mini', 'anime'].includes(v)) { sec = tab = 'inicio'; }
   for (const b of document.querySelectorAll('[aria-current]')) if (b.dataset.v) b.setAttribute('aria-current', b.dataset.v === tab);
-  for (const s of ['inicio', 'buscar', 'serie', 'lista', 'mini', 'anime']) $('#v-' + s).hidden = s !== sec;
+  for (const s of ['inicio', 'buscar', 'serie', 'lista', 'mini', 'anime', 'clasicos']) $('#v-' + s).hidden = s !== sec;
   if (v === 'feed' && feedItems.length) openFeed(); else closeFeed();
   $('#v-lista').classList.toggle('watching', v === 'ver');
   if (v !== 'ver') stopPlayer();
@@ -194,6 +195,7 @@ function show(v){
   if (v.startsWith('genero-')) loadGenre(+v.slice(7));
   if (v === 'mini') loadMini();
   if (v === 'anime') loadAnime();
+  if (v === 'clasicos') loadClasicos();
 }
 function go(v){ if (location.hash.slice(1) === v) show(v); else location.hash = v; }
 addEventListener('hashchange', () => show(location.hash.slice(1) || 'inicio'));
@@ -287,6 +289,11 @@ async function doSearch(q){
       + '<h2>Películas</h2>' + (movies.length ? `<div class="pgrid">${movies.map(s => posterHTML(s)).join('')}</div>` : '')
       + `<div id="movFind"><button class="btn b sm" type="button" id="movFindBtn">🎬 Buscar “${esc(q)}” completa</button></div>`;
     $('#movFindBtn').onclick = () => findMoviesFor(q);
+    $('#sRes').insertAdjacentHTML('beforeend', '<div id="sIa"></div>');
+    iaSearch('', 0, 1, q).then(r => {
+      if (seq !== searchSeq || !$('#sIa') || !r.items.length) return;
+      $('#sIa').innerHTML = '<h2>Clásicos gratis</h2><div class="tgrid">' + iaTilesHTML(r.items) + '</div>';
+    }).catch(() => {});
   } catch (e) {
     if (seq !== searchSeq) return;
     apiFail(e);
@@ -1133,6 +1140,99 @@ document.addEventListener('click', e => {
   const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); drawAnimeRow(); } }, {rootMargin:'300px 0px'});
   io.observe(row);
 })();
+/* ---------- Internet Archive: clásicos de dominio público en español ---------- */
+const IA_CATS = [
+  {t:'Todo', c:['feature_films', 'classic_tv', 'classic_cartoons', 'animationandcartoons']},
+  {t:'Películas', c:['feature_films']},
+  {t:'Dibujos', c:['classic_cartoons', 'animationandcartoons']},
+  {t:'Series de TV', c:['classic_tv']},
+];
+const IA_LANG = 'language:(spa OR spanish OR "español" OR espanol)';
+const iaMap = new Map();   // identificador → datos, para reproducir al tocar
+const iaQ = s => String(s).replace(/[^\p{L}\p{N} ]+/gu, ' ').trim();
+async function iaSearch(_, cat, page, text){
+  const cols = IA_CATS[cat || 0].c;
+  // Filtro fijo: solo colecciones curadas de dominio público y audio en español (nunca "Community Video")
+  let q = `mediatype:movies AND collection:(${cols.join(' OR ')}) AND ${IA_LANG} AND -collection:opensource_movies`;
+  if (text) { const t = iaQ(text); if (!t) return {items:[], more:false}; q += ` AND title:(${t})`; }
+  const rows = 24;
+  const ck = 'ia-' + (cat || 0) + '-' + norm(text || '').replace(/ /g, '_').slice(0, 60) + '-' + page;
+  let j = ytCacheGet(ck);
+  if (!j) {
+    const u = new URL('https://archive.org/advancedsearch.php');
+    u.searchParams.set('q', q);
+    for (const f of ['identifier', 'title', 'year', 'runtime', 'downloads']) u.searchParams.append('fl[]', f);
+    u.searchParams.append('sort[]', 'downloads desc');
+    u.searchParams.set('rows', rows); u.searchParams.set('page', page); u.searchParams.set('output', 'json');
+    const r = await fetch(u);
+    if (!r.ok) throw new Error('archive ' + r.status);
+    const x = await r.json();
+    j = {docs:(x.response && x.response.docs) || [], total:(x.response && x.response.numFound) || 0};
+    ytCacheSet(ck, j);
+  }
+  const items = j.docs.filter(d => d && d.identifier && d.title).map(d => ({
+    id:String(d.identifier), t:String(Array.isArray(d.title) ? d.title[0] : d.title),
+    year:d.year ? String(d.year).slice(0, 4) : '', min:iaMin(d.runtime)}));
+  for (const it of items) iaMap.set(it.id, it);
+  return {items, more:page * rows < j.total};
+}
+const iaMin = r => { if (!r) return 0; r = String(Array.isArray(r) ? r[0] : r);
+  const m = r.match(/(\d+):(\d+)(?::(\d+))?/); if (m) return m[3] ? +m[1] * 60 + +m[2] : +m[1];
+  const n = r.match(/\d+/); return n ? +n[0] : 0; };
+const iaThumb = id => 'https://archive.org/services/img/' + encodeURIComponent(id);
+const iaTilesHTML = items => items.map(x => `<button class="tile img" type="button" data-ia="${esc(x.id)}">
+    <div class="bgc" style="background-image:url(&quot;${esc(iaThumb(x.id))}&quot;)"></div>
+    <div class="nm">${esc(x.t)}</div>
+    <div class="ft"><span>${esc([x.year, x.min ? x.min + ' min' : ''].filter(Boolean).join(' · '))}</span><span>▶ Ver</span></div></button>`).join('');
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ia]'); if (!b) return;
+  const x = iaMap.get(b.dataset.ia); if (!x) return;
+  const url = 'https://archive.org/details/' + encodeURIComponent(x.id);
+  let it = list.find(i => i.url === url);
+  if (!it) { it = {id:String(uid++), t:x.t, url, thumb:iaThumb(x.id)}; list.unshift(it); save(); renderLists(); }
+  pendingCtx = null;
+  play(it.id);
+});
+async function drawIaRow(){
+  const row = $('#iaRow');
+  $('#iaTiles').innerHTML = '<div class="tile skl" aria-hidden="true"></div>'.repeat(3);
+  try {
+    const r = await iaSearch('', 0, 1);
+    if (!r.items.length) { row.hidden = true; return; }
+    $('#iaTiles').innerHTML = iaTilesHTML(r.items.slice(0, 12)) + '<button class="tile" type="button" data-v="clasicos"><div class="bgc" style="background:linear-gradient(135deg,#1f6bff,#0a1d55)"></div><div class="nm">Ver todo →</div></button>';
+  } catch { row.hidden = true; }   // archive.org no respondió: la fila no aparece
+}
+(() => {
+  const row = $('#iaRow'); if (!row) return;
+  if (!('IntersectionObserver' in window)) { drawIaRow(); return; }
+  const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); drawIaRow(); } }, {rootMargin:'300px 0px'});
+  io.observe(row);
+})();
+let iaCat = 0, iaPage = 0, iaBusy = false;
+async function loadClasicos(more){
+  if (!more) {
+    $('#iaCats').innerHTML = IA_CATS.map((c, i) => `<button type="button" data-iacat="${i}" aria-current="${i === iaCat}">${esc(c.t)}</button>`).join('');
+    if (iaPage && !more) return;   // ya cargado: se conserva
+    iaPage = 0; $('#iaGrid').innerHTML = skeleton(8).replace(/poster sk/g, 'tile skl');
+  }
+  if (iaBusy) return; iaBusy = true;
+  const cat = iaCat;
+  try {
+    const r = await iaSearch('', cat, iaPage + 1);
+    if (cat !== iaCat) return;
+    iaPage++;
+    if (iaPage === 1) $('#iaGrid').innerHTML = '';
+    $('#iaGrid').insertAdjacentHTML('beforeend', iaTilesHTML(r.items));
+    if (!$('#iaGrid').children.length) $('#iaGrid').innerHTML = '<div class="empty">Nada por ahora en esta categoría.</div>';
+    $('#iaMore').hidden = !r.more;
+  } catch { $('#iaGrid').innerHTML = '<div class="empty">Internet Archive no respondió. Intenta más tarde.</div>'; $('#iaMore').hidden = true; }
+  finally { iaBusy = false; }
+}
+$('#iaCats').addEventListener('click', e => {
+  const b = e.target.closest('[data-iacat]'); if (!b) return;
+  iaCat = +b.dataset.iacat; iaPage = 0; loadClasicos();
+});
+$('#iaMore').addEventListener('click', () => loadClasicos(true));
 async function findEpisode(d, season, n){
   const ck = `ep-${d.id}-${season}-${n}`;
   const c = ytCacheGet(ck); if (c) return c.none ? null : c;
@@ -2062,7 +2162,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 34;
+const APP_V = 35;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;
