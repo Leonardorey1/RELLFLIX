@@ -68,7 +68,12 @@ async function manejar(req, env) {
     } else return json({error: 'No encontrado'}, 404, cors);
 
     // Caché compartida (la clave de caché nunca incluye las claves secretas)
-    const ck = kind + ':' + url.pathname + '?' + params;
+    let ck = kind + ':' + url.pathname + '?' + params;
+    // KV no acepta claves de más de 512 bytes: las largas se guardan por su resumen SHA-256
+    if (new TextEncoder().encode(ck).length > 400) {
+      const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ck));
+      ck = kind + ':h:' + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
     if (env.CACHE) {
       const hit = await env.CACHE.get(ck);
       if (hit) return new Response(hit, {headers: {...cors, 'Content-Type': 'application/json; charset=utf-8', 'X-Cache': 'HIT'}});

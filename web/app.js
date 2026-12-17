@@ -620,8 +620,8 @@ function dropMovie(tmdbId){
 async function playableInfo(ids){
   ids = ids.filter(id => id && !badVids.has(id));
   const out = {};
-  for (let i = 0; i < ids.length; i += 25) {
-    const v = await ytApi('videos', {part:'snippet,contentDetails,status', id:ids.slice(i, i + 25).join(',')});
+  for (let i = 0; i < ids.length; i += 10) {
+    const v = await ytApi('videos', {part:'snippet,contentDetails,status', id:ids.slice(i, i + 10).join(',')});
     for (const x of v.items || []) {
       const st = x.status || {}, cd = x.contentDetails || {}, sn = x.snippet || {}, rr = cd.regionRestriction || {};
       const lang = sn.defaultAudioLanguage || '';
@@ -764,15 +764,39 @@ const YT_FIELDS = {
     parts.includes('contentDetails') && 'contentDetails/videoId'].filter(Boolean).join(',') + ')',
 };
 let ytNoFields = false;
+/* El servidor usa la dirección como clave de su caché, y Cloudflare no acepta claves de más de 512 bytes
+   (si se pasa, el servidor se cae: "Failed to fetch"). Se mantiene cada petición bien por debajo. */
+const KEY_MAX = 480;
+function ytKeyLen(path, params){
+  const ps = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]));
+  ps.sort();
+  return new TextEncoder().encode('yt:/yt/' + path + '?' + ps).length;
+}
 async function ytApi(path, params){
-  if (YT_FIELDS[path] && !params.fields && !ytNoFields) {
-    try { return await ytApi(path, {...params, fields:YT_FIELDS[path](String(params.part || '').split(','))}); }
-    catch (e) { if (e.status !== 400) throw e; ytNoFields = true; }   // si YouTube no acepta el filtro, se pide completo
+  let auto = false;
+  if (YT_FIELDS[path] && !params.fields && !ytNoFields) { params = {...params, fields:YT_FIELDS[path](String(params.part || '').split(','))}; auto = true; }
+  if (SERVER && !YT_KEY && ytKeyLen(path, params) > KEY_MAX) {
+    if (auto) { const {fields, ...rest} = params; params = rest; auto = false; }   // 1) sin el filtro de campos
+    const ids = String(params.id || '').split(',').filter(Boolean);
+    if (ytKeyLen(path, params) > KEY_MAX && ids.length > 1) {                       // 2) por partes, y se unen los resultados
+      const half = Math.ceil(ids.length / 2);
+      const [a, b] = await Promise.all([ytApi(path, {...params, id:ids.slice(0, half).join(',')}), ytApi(path, {...params, id:ids.slice(half).join(',')})]);
+      return {...a, items:[...(a.items || []), ...(b.items || [])]};
+    }
   }
+  try { return await ytRaw(path, params); }
+  catch (e) {
+    if (!auto || e.status !== 400) throw e;
+    ytNoFields = true;   // si YouTube no acepta el filtro, se pide completo
+    const {fields, ...rest} = params;
+    return ytApi(path, rest);
+  }
+}
+async function ytRaw(path, params){
   if (!HAS_YT()) { const e = new Error('sin clave'); e.reason = 'nokey'; throw e; }
   const u = new URL(YT_KEY ? 'https://www.googleapis.com/youtube/v3/' + path : SERVER + '/yt/' + path);
   if (YT_KEY) u.searchParams.set('key', YT_KEY);
-  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  for (const [k, v] of Object.entries(params)) if (v != null) u.searchParams.set(k, v);
   let r;
   try { r = await fetch(u); } catch { const e = new Error('red'); e.reason = 'network'; throw e; }
   if (!r.ok) {
@@ -1398,8 +1422,8 @@ async function miniSearch(q, duration, max = 25){
 const vinfo = {};
 async function audioMap(ids){
   const audio = {};
-  for (let i = 0; i < ids.length; i += 25) {
-    const v = await ytApi('videos', {part:'snippet,player,status', maxHeight:640, id:ids.slice(i, i + 25).join(',')});
+  for (let i = 0; i < ids.length; i += 10) {
+    const v = await ytApi('videos', {part:'snippet,player,status', maxHeight:640, id:ids.slice(i, i + 10).join(',')});
     for (const x of v.items || []) {
       const pl = x.player || {}, w = +pl.embedWidth || 0, h = +pl.embedHeight || 0;
       vinfo[x.id] = {vert:w && h ? h > w : null, ok:!(x.status && x.status.embeddable === false)};
@@ -2162,7 +2186,7 @@ Promise.race([heroP, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeo
 addEventListener('pagehide', track);
 document.addEventListener('visibilitychange', () => { if (document.hidden) track(); });
 /* ---------- Actualización: avisa cuando hay versión nueva (la app instalada no recarga sola) ---------- */
-const APP_V = 35;
+const APP_V = 36;
 let swReg = null, updLast = 0, updReady = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
 const busyPlaying = () => location.hash === '#ver' || !$('#feed').hidden;

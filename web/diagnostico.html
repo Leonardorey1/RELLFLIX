@@ -77,13 +77,15 @@ async function test(name, url, check){
   const dr = row('Detalles de películas');
   if (!movIds.length) set(dr, false, 'Sin videos para revisar');
   else try {
-    const q = new URLSearchParams({part:'snippet,contentDetails,status', id:movIds.slice(0, 25).join(','),
+    const q = new URLSearchParams({part:'snippet,contentDetails,status', id:movIds.slice(0, 10).join(','),
       fields:'items(id,snippet(title,defaultAudioLanguage,liveBroadcastContent),contentDetails(duration,regionRestriction,contentRating/ytRating),status(embeddable,privacyStatus))'});
+    const sq = new URLSearchParams(q); sq.sort();
+    const kb = new TextEncoder().encode('yt:/yt/videos?' + sq).length;   // Cloudflare no acepta claves de caché de más de 512 bytes
     const r = await fetch(S + '/yt/videos?' + q, {cache:'no-store'}); const v = await r.json();
-    if (!r.ok || !v.items) set(dr, false, ytMsg(v, r));
+    if (!r.ok || !v.items) set(dr, false, ytMsg(v, r) + ` · clave de ${kb} bytes`);
     else {
       const ok = v.items.filter(x => x.status && x.status.embeddable !== false && !(((x.contentDetails || {}).regionRestriction || {}).blocked || []).includes('CO')).length;
-      set(dr, true, `${ok} de ${v.items.length} se pueden poner en la app y ver en Colombia`);
+      set(dr, true, `${ok} de ${v.items.length} se pueden poner en la app y ver en Colombia · clave de ${kb} bytes`);
     }
   } catch (e) { set(dr, false, 'No hubo respuesta: ' + (e && e.message || e) + ' (el servidor se cayó o la conexión falló)'); }
 
